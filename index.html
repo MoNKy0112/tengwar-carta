@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B132B" />
+  <meta name="description" content="Minijuego estático de descifrado: descifra una carta en Tengwar y abre la Puerta Oeste." />
+  <title>La Carta de Tengwar · Minijuego de descifrado</title>
+
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B132B'/%3E%3Cpath d='M16 5c1.2 7 2.8 8.6 9.8 9.8C18.8 16 17.2 17.6 16 24.6 14.8 17.6 13.2 16 6.2 14.8 13.2 13.6 14.8 12 16 5z' fill='%23E6C27A'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts: Cinzel (títulos) e Inter (interfaz) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+</head>
+<body data-view="locked">
+
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+
+  <!-- Aviso visible solo si la página se abre con file:// (Web Crypto y módulos ES
+       necesitan localhost o HTTPS). El script es clásico e inline para que se
+       ejecute aunque el navegador bloquee los módulos ES y js/app.js. -->
+  <div class="protocol-warning" id="protocol-warning" role="alert" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+      <path d="M12 3.5 2.8 19.5h18.4L12 3.5z" />
+      <path d="M12 9.5v4.5" />
+      <circle cx="12" cy="16.6" r=".9" fill="currentColor" stroke="none" />
+    </svg>
+    <p>
+      <strong>Estás abriendo la carta con <code>file://</code>.</strong>
+      La Web Crypto API (<code>crypto.subtle</code>) y los módulos ES necesitan
+      <code>localhost</code> o <code>HTTPS</code>, así que el sello no podrá verificarse.
+      Sirve la carpeta con un servidor local (por ejemplo, <code>python -m http.server</code>)
+      o publícala en GitHub Pages.
+    </p>
+  </div>
+  <script>
+    if (window.location.protocol === 'file:') {
+      var protocolWarning = document.getElementById('protocol-warning');
+      if (protocolWarning) protocolWarning.hidden = false;
+    }
+  </script>
+
+  <!-- Fondo ambiental: halos y estrellas -->
+  <div class="ambient" aria-hidden="true">
+    <div class="ambient__glow ambient__glow--gold"></div>
+    <div class="ambient__glow ambient__glow--blue"></div>
+    <div class="ambient__stars"></div>
+  </div>
+
+  <!-- Barra superior -->
+  <header class="topbar">
+    <div class="topbar__inner">
+      <div class="brand">
+        <svg class="brand__sigil" viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false">
+          <circle cx="24" cy="24" r="20.5" stroke="currentColor" stroke-width="1.2" opacity=".75" />
+          <circle cx="24" cy="24" r="15" stroke="currentColor" stroke-width=".9" stroke-dasharray="2 4" opacity=".55" />
+          <path d="M24 10.5c1.3 6.9 2.3 7.9 9.2 9.2-6.9 1.3-7.9 2.3-9.2 9.2-1.3-6.9-2.3-7.9-9.2-9.2 6.9-1.3 7.9-2.3 9.2-9.2z" fill="currentColor" />
+          <circle cx="24" cy="36.5" r="1.4" fill="currentColor" opacity=".8" />
+        </svg>
+        <div class="brand__text">
+          <span class="brand__title">Tengwar</span>
+          <span class="brand__subtitle" id="brand-subtitle">La carta de la Puerta Oeste</span>
+        </div>
+      </div>
+
+      <nav class="topbar__actions" aria-label="Acciones del juego">
+        <button class="icon-btn" id="btn-help" type="button" aria-label="Cómo jugar" title="Cómo jugar">?</button>
+        <button class="icon-btn" id="btn-restart" type="button" aria-label="Reiniciar partida" title="Reiniciar partida">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M3 12a9 9 0 1 0 2.6-6.4" />
+            <path d="M3 4v5h5" />
+          </svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="app">
+
+    <!-- ====================================================================
+         VISTA 1 · PANTALLA DEL SELLO
+         ==================================================================== -->
+    <section class="view view--seal is-active" id="view-seal" data-view="locked" aria-labelledby="seal-title">
+      <div class="seal">
+        <div class="seal__emblem" aria-hidden="true">
+          <svg viewBox="0 0 240 240" fill="none" focusable="false">
+            <circle cx="120" cy="120" r="114" stroke="currentColor" stroke-width="1" opacity=".28" />
+            <circle class="seal__ring-rotate" cx="120" cy="120" r="101" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 10" opacity=".7" />
+            <circle cx="120" cy="120" r="84" stroke="currentColor" stroke-width="1" opacity=".45" />
+            <path d="M78 170v-48a42 42 0 0 1 84 0v48" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            <path d="M93 170v-46a27 27 0 0 1 54 0v46" stroke="currentColor" stroke-width="1.2" opacity=".7" />
+            <path d="M120 170v-72" stroke="currentColor" stroke-width="1" opacity=".35" />
+            <path d="M120 70V52" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+            <path d="M120 47c1.1 5.4 1.9 6.2 7.3 7.3-5.4 1.1-6.2 1.9-7.3 7.3-1.1-5.4-1.9-6.2-7.3-7.3 5.4-1.1 6.2-1.9 7.3-7.3z" fill="currentColor" />
+            <circle cx="78" cy="170" r="3" fill="currentColor" />
+            <circle cx="162" cy="170" r="3" fill="currentColor" />
+          </svg>
+        </div>
+
+        <p class="eyebrow">Capítulo I · La Puerta Oeste</p>
+        <h1 class="seal__title" id="seal-title">El Sello de <em>Moria</em></h1>
+        <p class="seal__lede">
+          Una carta sellada con tinta de plata aguarda tras la puerta.
+          Susurra las seis cifras del sello para que la inscripción despierte.
+        </p>
+
+        <form class="seal-form" id="seal-form" novalidate>
+          <fieldset class="seal-form__field">
+            <legend class="sr-only">Código del sello de 6 dígitos</legend>
+            <div class="seal-digits" id="seal-digits" role="group" aria-label="Código del sello, 6 dígitos">
+              <input class="seal-digit" data-autofocus type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="Dígito 1" />
+              <input class="seal-digit" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="Dígito 2" />
+              <input class="seal-digit" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="Dígito 3" />
+              <input class="seal-digit" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="Dígito 4" />
+              <input class="seal-digit" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="Dígito 5" />
+              <input class="seal-digit" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="Dígito 6" />
+            </div>
+          </fieldset>
+
+          <p class="seal-form__hint" id="seal-hint" role="status" aria-live="polite">Seis cifras guardan la Puerta Oeste.</p>
+
+          <button class="btn btn--gold btn--wide" id="seal-submit" type="submit" disabled>
+            <span>Abrir el sello</span>
+          </button>
+        </form>
+
+        <p class="seal__footnote">
+          Código de demostración: <strong>281911</strong> · cámbialo en <code>js/config.js</code>
+        </p>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VISTA 2 · EL TRANSCRIPTOR (carta + progreso + Palantír + diccionario)
+         ==================================================================== -->
+    <section class="view view--game" id="view-transcriptor" data-view="playing" aria-labelledby="game-title" hidden>
+      <div class="game-grid">
+
+        <!-- Columna de la carta -->
+        <div class="letter-column">
+          <!-- Barra fija del juego: título, progreso, glosario y Palantír -->
+          <div class="game-sticky">
+            <div class="letter-toolbar">
+              <div class="letter-toolbar__heading">
+                <p class="eyebrow">Capítulo I · La Puerta Oeste</p>
+                <h1 class="game-title" id="game-title" tabindex="-1" data-autofocus>El Transcriptor</h1>
+              </div>
+
+              <div class="progress" aria-label="Progreso de descifrado">
+                <div class="progress__meta">
+                  <span class="progress__label" id="progress-label">Descifrado</span>
+                  <span class="progress__value" id="progress-value">0%</span>
+                </div>
+                <div class="progress__track" id="progress" role="progressbar" aria-labelledby="progress-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <span class="progress__fill" id="progress-fill"></span>
+                </div>
+              </div>
+
+              <div class="letter-toolbar__actions">
+                <button class="btn btn--glossary" id="dict-fab" type="button" aria-controls="dictionary" aria-expanded="false">
+                  <svg class="btn__book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21V5.5z" />
+                    <path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20" />
+                    <path d="M8.5 7.5h7M8.5 11h4.5" />
+                  </svg>
+                  <span>Glosario</span>
+                  <svg class="btn__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </button>
+
+                <button class="btn btn--oracle" id="oracle-btn" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  <span class="oracle-btn__label"><span class="oracle-btn__long">Consultar al </span>Palantír</span>
+                  <span class="badge" id="oracle-count" aria-label="Pistas restantes">3</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Glosario desplegable: se abre por encima de la carta desde la barra fija -->
+            <aside class="dictionary" id="dictionary" aria-labelledby="dict-title" aria-hidden="true" inert>
+              <header class="dictionary__head">
+                <div>
+                  <p class="eyebrow">Glosario</p>
+                  <h2 class="dictionary__title" id="dict-title">Diccionario Élfico</h2>
+                </div>
+                <div class="dictionary__actions">
+                  <button class="icon-btn dictionary__help" id="dict-help" type="button" aria-label="Ayuda del glosario" title="Ayuda del glosario">?</button>
+                  <button class="icon-btn dictionary__close" id="dict-close" type="button" aria-label="Cerrar glosario">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+                      <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                  </button>
+                </div>
+              </header>
+
+              <label class="search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false">
+                  <circle cx="11" cy="11" r="6.5" />
+                  <path d="M16 16l4.5 4.5" />
+                </svg>
+                <span class="sr-only">Buscar en el diccionario</span>
+                <input type="search" id="dict-search" placeholder="Buscar una palabra…" autocomplete="off" spellcheck="false" />
+              </label>
+
+              <!-- Tabla de equivalencias generada desde TENGWAR_MAP (js/ui.js) -->
+              <div class="dict-table-wrap" id="dict-table-wrap">
+                <table class="dict-table">
+                  <caption class="sr-only">Equivalencias entre los signos Tengwar y las letras en español</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Tengwar</th>
+                      <th scope="col">Nombre</th>
+                      <th scope="col">Español</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dict-list"></tbody>
+                </table>
+              </div>
+
+              <p class="dictionary__empty" id="dict-empty" hidden>Ninguna palabra coincide con tu búsqueda.</p>
+            </aside>
+          </div>
+
+          <article class="letter" aria-labelledby="letter-title">
+            <header class="letter__head">
+              <p class="eyebrow" id="letter-eyebrow">Hoja I · Inscripción de la Puerta Oeste</p>
+              <h2 class="letter__title" id="letter-title">La Carta de la Puerta Oeste</h2>
+              <p class="letter__meta" id="letter-meta">Transcripción</p>
+            </header>
+
+            <div class="letter__body">
+              <p class="letter__instructions">
+                <span class="letter__label">Cómo transcribir</span>
+                Observa cada palabra en Tengwar y escribe su lectura en español, una letra por casilla.
+                Las palabras con el ojo se consultan en tu carta física. La coma es un punto dorado a media
+                altura (·) y el punto final son dos puntos apilados (:); ya están marcados y no se escriben.
+              </p>
+
+              <div class="letter__divider" aria-hidden="true"><span></span></div>
+
+              <!-- Las palabras se generan dinámicamente desde js/config.js -->
+              <div class="words" id="word-list" aria-label="Palabras de la carta"></div>
+            </div>
+
+            <footer class="letter__foot">
+              <div class="legend" aria-label="Estados visuales y signos de puntuación">
+                <span class="legend__title">Estados</span>
+                <span class="word is-correct">acierto</span>
+                <span class="word is-wrong">error</span>
+                <span class="legend__sep" aria-hidden="true"></span>
+                <span class="legend__punct"><span class="tengwar-punct tengwar-punct--comma" aria-hidden="true"><span class="tengwar-punct__dot"></span></span> coma</span>
+                <span class="legend__punct"><span class="tengwar-punct tengwar-punct--period" aria-hidden="true"><span class="tengwar-punct__dot"></span><span class="tengwar-punct__dot"></span></span> punto</span>
+              </div>
+              <div class="letter__foot-info">
+                <p class="letter__hint" id="palantir-hint">El Palantír recarga pistas según las opciones de js/settings.js.</p>
+                <p class="letter__hint letter__hint--action">Cada pregunta del Palantír gasta una pista; si aciertas, eliges qué palabra revelar.</p>
+              </div>
+            </footer>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VISTA 3 · CARTA COMPLETADA (estado COMPLETED)
+         ==================================================================== -->
+    <section class="view view--completed" id="view-completed" data-view="completed" aria-labelledby="completed-title" hidden>
+      <div class="completed">
+        <div class="completed__seal" aria-hidden="true">
+          <svg viewBox="0 0 120 120" fill="none" focusable="false">
+            <circle cx="60" cy="60" r="56" stroke="currentColor" stroke-width="1" opacity=".35" />
+            <circle cx="60" cy="60" r="48" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 6" opacity=".7" />
+            <path d="M40 86V62a20 20 0 0 1 40 0v24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M60 84V56" stroke="currentColor" stroke-width="1" opacity=".4" />
+            <path d="M60 40V28" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+            <path d="M60 24c1.1 5.4 1.9 6.2 7.3 7.3-5.4 1.1-6.2 1.9-7.3 7.3-1.1-5.4-1.9-6.2-7.3-7.3 5.4-1.1 6.2-1.9 7.3-7.3z" fill="currentColor" />
+          </svg>
+        </div>
+
+        <p class="eyebrow">El sello se ha roto</p>
+        <h1 class="completed__title" id="completed-title" tabindex="-1" data-autofocus>La puerta se abre</h1>
+        <p class="completed__lede">
+          Has descifrado la carta de la Puerta Oeste. Este es el mensaje completo que dormía en la inscripción:
+        </p>
+
+        <blockquote class="completed__message" id="completed-message">«…»</blockquote>
+
+        <dl class="victory__stats completed__stats">
+          <div>
+            <dt>Tiempo</dt>
+            <dd id="stat-time">--:--</dd>
+          </div>
+          <div>
+            <dt>Palabras</dt>
+            <dd id="stat-words">0/0</dd>
+          </div>
+          <div>
+            <dt>Palantír</dt>
+            <dd id="stat-oracle">0</dd>
+          </div>
+        </dl>
+
+        <div class="completed__actions">
+          <button class="btn btn--ghost" id="completed-restart" type="button">Reiniciar carta</button>
+          <button class="btn btn--gold" id="completed-share" type="button">Compartir</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Pie -->
+  <footer class="site-footer">
+    <p>Un minijuego estático · HTML, CSS y JavaScript sin dependencias.</p>
+    <div class="site-footer__meta">
+      <button class="footer-reset" id="footer-reset" type="button" title="Borrar el progreso guardado en este dispositivo">
+        Reiniciar progreso
+      </button>
+      <p class="site-footer__right">Preparado para GitHub Pages</p>
+    </div>
+  </footer>
+
+  <!-- Fondo del glosario desplegable -->
+  <div class="sheet-backdrop" id="sheet-backdrop"></div>
+
+  <!-- ====================================================================
+       MODAL · ORÁCULO (pregunta del Palantír + elegir palabra a revelar)
+       ==================================================================== -->
+  <dialog class="modal modal--oracle" id="modal-oracle" aria-labelledby="oracle-modal-title">
+    <button class="icon-btn modal__close" type="button" data-close aria-label="Cerrar el Palantír">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
+
+    <p class="eyebrow" id="oracle-eyebrow">El Palantír pregunta</p>
+    <h2 class="modal__title" id="oracle-modal-title">Responde la pregunta</h2>
+    <p class="modal__lede" id="oracle-modal-lede"></p>
+    <button class="help-inline" id="oracle-help" type="button">¿Necesitas ayuda aquí?</button>
+
+    <!-- Paso 1 · pregunta del Palantír (consume una pista al mostrarse) -->
+    <div class="oracle-step" id="oracle-step-trivia">
+      <p class="oracle-chosen" id="oracle-chosen"></p>
+      <p class="oracle-question" id="oracle-question"></p>
+      <div class="trivia-options" id="trivia-options" role="group" aria-label="Opciones de respuesta"></div>
+
+      <p class="modal__feedback" id="trivia-feedback" data-tone="neutral" role="status" aria-live="polite">
+        Elige una respuesta y pulsa «Responder».
+      </p>
+
+      <div class="modal__actions">
+        <button class="btn btn--gold" id="trivia-confirm" type="button" disabled>Responder</button>
+      </div>
+    </div>
+
+    <!-- Paso 2 · acierto: elegir la palabra que se revelará -->
+    <div class="oracle-step" id="oracle-step-word" hidden>
+      <div class="oracle-words" id="oracle-words" role="group" aria-label="Palabras sin resolver"></div>
+      <div class="modal__actions">
+        <button class="btn btn--ghost" type="button" data-close>Ahora no</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL · RESULTADO DE LA PREGUNTA (acierto / fallo + reintento)
+       ==================================================================== -->
+  <dialog class="modal modal--result" id="modal-oracle-result" aria-labelledby="oracle-result-title" aria-describedby="oracle-result-message">
+    <p class="eyebrow" id="oracle-result-eyebrow">El Palantír responde</p>
+    <h2 class="modal__title" id="oracle-result-title">Respuesta</h2>
+    <p class="modal__lede" id="oracle-result-message" role="status" aria-live="polite"></p>
+    <div class="modal__actions">
+      <button class="btn btn--ghost" id="oracle-result-exit" type="button">Salir</button>
+      <button class="btn btn--gold" id="oracle-result-primary" type="button">Elegir palabra</button>
+    </div>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL · TUTORIAL DEL TENGWAR (antes de empezar a transcribir)
+       ==================================================================== -->
+  <dialog class="modal modal--tutorial" id="modal-tutorial" aria-labelledby="tutorial-title" aria-describedby="tutorial-intro">
+    <p class="eyebrow">Antes de descifrar</p>
+    <h2 class="modal__title" id="tutorial-title" tabindex="-1" autofocus>Un vistazo a las reglas Tengwar</h2>
+    <p class="modal__lede" id="tutorial-intro">
+      Esta carta usa una transliteración visual de prueba. Las convenciones pueden variar según el modo Tengwar;
+      estas son las reglas que aplica este minijuego.
+    </p>
+
+    <div class="tutorial-rules">
+      <section class="tutorial-rule" aria-labelledby="tutorial-vowels-title">
+        <h3 id="tutorial-vowels-title">Vocales: tehtar</h3>
+        <p>En esta versión, cada vocal se superpone como tehta al Tengwar consonante cercano (ahora se coloca sobre el signo anterior); si no hay consonante, va sobre un portador corto. En otros modos o signos puede corresponder ponerla debajo. Los puntos son la tehta de A, no adornos.</p>
+        <div class="tutorial-vowels" aria-label="Ejemplos de las cinco tehtar">
+          <span class="tutorial-vowel"><span class="tengwar"><span class="tengwar-cluster" data-tehta-example="a"><span class="tengwar-base">&#xE02E;</span></span></span><small>A</small></span>
+          <span class="tutorial-vowel"><span class="tengwar"><span class="tengwar-cluster" data-tehta-example="e"><span class="tengwar-base">&#xE02E;</span></span></span><small>E</small></span>
+          <span class="tutorial-vowel"><span class="tengwar"><span class="tengwar-cluster" data-tehta-example="i"><span class="tengwar-base">&#xE02E;</span></span></span><small>I</small></span>
+          <span class="tutorial-vowel"><span class="tengwar"><span class="tengwar-cluster" data-tehta-example="o"><span class="tengwar-base">&#xE02E;</span></span></span><small>O</small></span>
+          <span class="tutorial-vowel"><span class="tengwar"><span class="tengwar-cluster" data-tehta-example="u"><span class="tengwar-base">&#xE02E;</span></span></span><small>U</small></span>
+        </div>
+      </section>
+
+      <section class="tutorial-rule" aria-labelledby="tutorial-s-title">
+        <h3 id="tutorial-s-title">La S al final</h3>
+        <p>Si una palabra termina en «s», el minijuego añade Sa-rince ending (el gancho final) como apéndice unido al signo anterior. Las «s» que no cierran palabra usan Silme normal.</p>
+        <div class="tutorial-s-example"><span class="tengwar" aria-label="Silme normal">&#xE024;</span><span aria-hidden="true">→</span><span class="tengwar" aria-label="Sa-rince ending">&#xE058;</span><small>normal · gancho final</small></div>
+      </section>
+
+      <section class="tutorial-rule" aria-labelledby="tutorial-y-title">
+        <h3 id="tutorial-y-title">La Y vocálica</h3>
+        <p>La «y» sola —como en «luz y gloria»— y la «y» al final de una palabra suenan como «i» y usan su tehta. En las demás posiciones se trata como consonante.</p>
+      </section>
+
+      <section class="tutorial-rule" aria-labelledby="tutorial-r-title">
+        <h3 id="tutorial-r-title">R fuerte y R suave</h3>
+        <p>Siguiendo el modo español de Tecendil, la «r» al inicio o después de consonante y «rr» usan Rómen (fuerte). La «r» simple después de vocal usa Óre (suave), como en «eres».</p>
+      </section>
+
+      <section class="tutorial-rule" aria-labelledby="tutorial-punct-title">
+        <h3 id="tutorial-punct-title">Comas y puntos</h3>
+        <p>La coma se escribe con un punto dorado a media altura y el punto final con dos puntos apilados. Se añaden solos al leer la carta: no hace falta escribirlos en las casillas.</p>
+        <div class="tutorial-punct" aria-label="Ejemplos de coma y punto">
+          <span class="tutorial-punct__item">
+            <span class="tengwar-word tutorial-punct__marks" aria-hidden="true"><span class="tengwar-punct tengwar-punct--comma"><span class="tengwar-punct__dot"></span></span></span>
+            <small>coma</small>
+          </span>
+          <span class="tutorial-punct__item">
+            <span class="tengwar-word tutorial-punct__marks" aria-hidden="true"><span class="tengwar-punct tengwar-punct--period"><span class="tengwar-punct__dot"></span><span class="tengwar-punct__dot"></span></span></span>
+            <small>punto</small>
+          </span>
+        </div>
+      </section>
+
+      <section class="tutorial-rule" aria-labelledby="tutorial-groups-title">
+        <h3 id="tutorial-groups-title">Grupos y lectura</h3>
+        <p>El glosario reúne combinaciones como «ch», «ll», «rr», «qu» y «gu». Escribe una letra por casilla; la palabra se comprueba al completarla. Las palabras con el ojo se consultan en la carta física.</p>
+      </section>
+    </div>
+
+    <p class="tutorial-note">La escritura del minijuego es orientativa: revisa la carta física si necesitas seguir exactamente el modo y la posición de cada marca.</p>
+    <div class="modal__actions">
+      <button class="btn btn--ghost" id="tutorial-skip" type="button">Ir directo</button>
+      <button class="btn btn--gold" id="tutorial-start" type="button">Empezar a descifrar</button>
+    </div>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL · AYUDA CONTEXTUAL
+       ==================================================================== -->
+  <dialog class="modal modal--help" id="modal-help" aria-labelledby="help-title" aria-describedby="help-summary">
+    <button class="icon-btn modal__close" type="button" data-close aria-label="Cerrar ayuda">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
+    <p class="eyebrow" id="help-eyebrow">Guía paso a paso</p>
+    <h2 class="modal__title" id="help-title">¿Qué hago ahora?</h2>
+    <p class="modal__lede" id="help-summary"></p>
+    <ol class="help-steps" id="help-steps"></ol>
+    <div class="modal__actions">
+      <button class="btn btn--ghost" id="help-open-tutorial" type="button">Ver reglas Tengwar</button>
+      <button class="btn btn--gold" type="button" data-close>Entendido</button>
+    </div>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL · CONFIRMAR REINICIO DE PROGRESO (botón discreto del pie)
+       ==================================================================== -->
+  <dialog class="modal modal--confirm" id="modal-confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <p class="eyebrow">Reiniciar progreso</p>
+    <h2 class="modal__title" id="confirm-title">¿Borrar todo el progreso?</h2>
+    <p class="modal__lede" id="confirm-text">
+      Se borrarán las palabras descifradas, las pistas disponibles y el sello abierto en este dispositivo.
+      Esta acción no se puede deshacer.
+    </p>
+    <div class="modal__actions">
+      <button class="btn btn--ghost" id="confirm-cancel" type="button" data-close>Cancelar</button>
+      <button class="btn btn--gold" id="confirm-reset" type="button">Sí, reiniciar</button>
+    </div>
+  </dialog>
+
+  <!-- Aviso flotante -->
+  <div class="toast" id="toast" role="status" aria-live="polite" data-tone="info"></div>
+
+  <noscript>
+    <p class="noscript">Este minijuego necesita JavaScript para abrir el sello y consultar al Palantír.</p>
+  </noscript>
+
+  <!-- Configuración editable y datos clásicos que expone window.TC -->
+  <script src="js/config.js"></script>
+  <script src="js/letter.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/questions.js"></script>
+  <script src="js/ui.js"></script>
+  <!-- Módulos ES: app importa crypto.js y storage.js -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

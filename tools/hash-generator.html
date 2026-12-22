@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0B132B" />
+  <meta name="robots" content="noindex" />
+  <title>Generador de hashes · La Carta de Tengwar</title>
+
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B132B'/%3E%3Cpath d='M16 5c1.2 7 2.8 8.6 9.8 9.8C18.8 16 17.2 17.6 16 24.6 14.8 17.6 13.2 16 6.2 14.8 13.2 13.6 14.8 12 16 5z' fill='%23E6C27A'/%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ======================================================================
+       Herramienta local e independiente: mismo lenguaje visual que el juego
+       (azul noche, superficies translúcidas, dorado suave y marfil).
+       ====================================================================== */
+    :root {
+      --night-950: #070D1F;
+      --night-900: #0B132B;
+      --night-700: #1C2541;
+
+      --gold: #D4AF37;
+      --gold-soft: #E6C27A;
+      --gold-pale: #F3E2B3;
+
+      --ivory: #F4F1EA;
+      --ivory-dim: rgba(244, 241, 234, 0.74);
+      --ivory-faint: rgba(244, 241, 234, 0.48);
+
+      --surface: rgba(28, 37, 65, 0.85);
+      --surface-strong: rgba(17, 25, 48, 0.95);
+      --field: rgba(11, 19, 43, 0.66);
+
+      --line: rgba(212, 175, 55, 0.26);
+      --line-soft: rgba(212, 175, 55, 0.14);
+      --line-strong: rgba(230, 194, 122, 0.58);
+
+      --correct: #52B788;
+      --correct-bg: rgba(46, 111, 64, 0.3);
+      --wrong: #E07A5F;
+      --wrong-bg: rgba(107, 39, 55, 0.34);
+
+      --font-display: 'Cinzel', 'Times New Roman', serif;
+      --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: ui-monospace, 'Cascadia Code', Consolas, 'Courier New', monospace;
+
+      --radius-sm: 12px;
+      --radius-md: 16px;
+      --radius-lg: 22px;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    [hidden] { display: none !important; }
+
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      font-family: var(--font-body);
+      font-size: 1rem;
+      line-height: 1.6;
+      color: var(--ivory);
+      background-color: var(--night-900);
+      background-image:
+        radial-gradient(110% 80% at 50% -10%, #1C2541 0%, rgba(28, 37, 65, 0) 62%),
+        linear-gradient(165deg, #0B132B 0%, #0E1730 48%, #1C2541 100%);
+      background-attachment: fixed;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    /* Halos de fondo */
+    body::before,
+    body::after {
+      content: '';
+      position: fixed;
+      z-index: -1;
+      width: min(60vw, 720px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      filter: blur(90px);
+      pointer-events: none;
+    }
+    body::before {
+      top: -18vw;
+      right: -14vw;
+      background: radial-gradient(circle, rgba(212, 175, 55, 0.2) 0%, rgba(212, 175, 55, 0) 68%);
+    }
+    body::after {
+      bottom: -24vw;
+      left: -16vw;
+      background: radial-gradient(circle, rgba(92, 124, 196, 0.18) 0%, rgba(92, 124, 196, 0) 68%);
+    }
+
+    h1, h2, h3, p { margin: 0; }
+
+    h1, h2 {
+      font-family: var(--font-display);
+      font-weight: 600;
+      line-height: 1.15;
+      letter-spacing: 0.02em;
+      text-wrap: balance;
+    }
+
+    h1 em, h2 em { font-style: normal; color: var(--gold-soft); }
+
+    code { font-family: var(--font-mono); font-size: 0.88em; color: var(--gold-soft); }
+
+    :focus-visible {
+      outline: 2px solid var(--gold-soft);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+
+    ::selection { background: rgba(212, 175, 55, 0.32); color: #FFFFFF; }
+
+    .sr-only {
+      position: absolute !important;
+      width: 1px; height: 1px;
+      padding: 0; margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .eyebrow {
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: var(--gold-soft);
+    }
+
+    /* ------------------------------ Cabecera ------------------------------ */
+    .tool-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem 2rem;
+      flex-wrap: wrap;
+      width: 100%;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: clamp(1.25rem, 3vw, 2.4rem) clamp(1rem, 3vw, 2rem) 1.25rem;
+    }
+
+    .brand { display: flex; align-items: center; gap: 1rem; min-width: 0; }
+
+    .brand__sigil {
+      width: 3.2rem;
+      height: 3.2rem;
+      flex: none;
+      color: var(--gold-soft);
+      filter: drop-shadow(0 0 14px rgba(212, 175, 55, 0.35));
+    }
+
+    .tool-header h1 {
+      margin-top: 0.25rem;
+      font-size: clamp(1.5rem, 3.6vw, 2.2rem);
+    }
+
+    .tool-header__note {
+      padding-bottom: 0.3rem;
+      font-size: 0.76rem;
+      color: var(--ivory-faint);
+    }
+
+    /* ------------------------------ Estructura ---------------------------- */
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+      gap: clamp(1rem, 2.2vw, 1.6rem);
+      align-items: start;
+      width: 100%;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 0 clamp(1rem, 3vw, 2rem) 2rem;
+    }
+
+    .panel {
+      position: relative;
+      padding: clamp(1.15rem, 2.4vw, 1.9rem);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      background-color: var(--surface);
+      background-image: linear-gradient(180deg, rgba(244, 241, 234, 0.045) 0%, rgba(244, 241, 234, 0) 38%);
+      box-shadow: 0 28px 60px -28px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(244, 241, 234, 0.05);
+      -webkit-backdrop-filter: blur(14px) saturate(1.1);
+      backdrop-filter: blur(14px) saturate(1.1);
+    }
+
+    .panel h2 { font-size: clamp(1.15rem, 2.2vw, 1.4rem); color: var(--gold-pale); }
+
+    .panel__intro {
+      margin-top: 0.35rem;
+      margin-bottom: 1.25rem;
+      font-size: 0.8rem;
+      line-height: 1.6;
+      color: var(--ivory-faint);
+    }
+
+    .output-panel { position: sticky; top: 1.25rem; }
+
+    /* ------------------------------ Formulario ---------------------------- */
+    #hash-form { display: flex; flex-direction: column; gap: 1.05rem; }
+
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+
+    .field { display: flex; flex-direction: column; gap: 0.38rem; min-width: 0; }
+
+    .field__label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ivory-dim);
+    }
+
+    .field__optional {
+      margin-left: 0.2rem;
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      text-transform: none;
+      color: var(--ivory-faint);
+    }
+
+    .field__hint {
+      font-size: 0.74rem;
+      line-height: 1.5;
+      color: var(--ivory-faint);
+    }
+
+    .input {
+      width: 100%;
+      padding: 0.68rem 0.85rem;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: var(--field);
+      color: var(--ivory);
+      font: inherit;
+      font-size: 0.9rem;
+      line-height: 1.45;
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.3);
+      transition: border-color 160ms ease, box-shadow 280ms var(--ease-out), background-color 160ms ease;
+    }
+
+    .input::placeholder { color: var(--ivory-faint); opacity: 0.85; }
+
+    .input:hover { border-color: rgba(230, 194, 122, 0.45); }
+
+    .input:focus {
+      outline: none;
+      border-color: var(--gold);
+      background: rgba(28, 37, 65, 0.9);
+      box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.16), 0 0 24px -10px rgba(212, 175, 55, 0.6);
+    }
+
+    .input.is-invalid {
+      border-color: var(--wrong);
+      background: rgba(107, 39, 55, 0.28);
+      box-shadow: 0 0 0 3px rgba(224, 122, 95, 0.14);
+    }
+
+    .input--code { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.34em; }
+
+    textarea.input { resize: vertical; min-height: 4.4rem; }
+
+    /* Vista previa de palabras */
+    .preview {
+      padding: 0.85rem 0.9rem;
+      border: 1px dashed rgba(212, 175, 55, 0.24);
+      border-radius: var(--radius-md);
+      background: rgba(11, 19, 43, 0.32);
+    }
+
+    .preview__meta {
+      margin-bottom: 0.6rem;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ivory-faint);
+    }
+
+    .preview__empty { font-size: 0.8rem; color: var(--ivory-faint); }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem 0.6rem 0.3rem 0.4rem;
+      border: 1px solid rgba(230, 194, 122, 0.22);
+      border-radius: 999px;
+      background: rgba(244, 241, 234, 0.05);
+      font-size: 0.8rem;
+      color: var(--ivory);
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 160ms ease, background-color 160ms ease, box-shadow 280ms ease;
+    }
+
+    .chip:hover { border-color: var(--gold-soft); }
+
+    .chip:has(input:focus-visible) { outline: 2px solid var(--gold-soft); outline-offset: 2px; }
+
+    .chip.is-physical {
+      border-color: var(--gold);
+      background: rgba(212, 175, 55, 0.16);
+      box-shadow: 0 0 18px -8px rgba(212, 175, 55, 0.6);
+    }
+
+    .chip__num {
+      display: inline-grid;
+      place-items: center;
+      width: 1.35rem;
+      height: 1.35rem;
+      flex: none;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      font-family: var(--font-display);
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--gold-soft);
+    }
+
+    .chip.is-physical .chip__num { border-color: var(--gold); color: var(--gold-pale); }
+
+    .chip__word { font-weight: 500; }
+
+    .chip input[type="checkbox"] {
+      width: 0.95rem;
+      height: 0.95rem;
+      margin: 0 0 0 0.15rem;
+      accent-color: var(--gold);
+      cursor: pointer;
+    }
+
+    .chip__check { font-size: 0.66rem; letter-spacing: 0.04em; color: var(--ivory-faint); }
+
+    .chip.is-physical .chip__check { color: var(--gold-pale); }
+
+    /* Trivia */
+    .trivia {
+      min-width: 0;
+      margin: 0;
+      padding: 0.85rem 0.95rem 0.95rem;
+      border: 1px solid var(--line-soft);
+      border-radius: var(--radius-md);
+      background: rgba(11, 19, 43, 0.22);
+    }
+
+    .trivia__legend { padding: 0 0.35rem; }
+
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--ivory);
+      cursor: pointer;
+    }
+
+    .toggle input[type="checkbox"] {
+      width: 1.05rem;
+      height: 1.05rem;
+      margin: 0;
+      accent-color: var(--gold);
+      cursor: pointer;
+    }
+
+    .trivia__body { display: flex; flex-direction: column; gap: 0.95rem; }
+
+    .options { display: flex; flex-direction: column; gap: 0.5rem; }
+
+    .option-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.35rem 0.6rem 0.35rem 0.45rem;
+      border: 1px solid var(--line-soft);
+      border-radius: var(--radius-sm);
+      background: rgba(244, 241, 234, 0.03);
+      transition: border-color 160ms ease, background-color 160ms ease, box-shadow 280ms ease;
+    }
+
+    .option-row:has(input[type="radio"]:checked) {
+      border-color: var(--gold);
+      background: rgba(212, 175, 55, 0.12);
+      box-shadow: 0 0 22px -12px rgba(212, 175, 55, 0.7);
+    }
+
+    .option-row__pick {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+    }
+
+    .option-row__pick input[type="radio"] {
+      width: 1rem;
+      height: 1rem;
+      margin: 0;
+      accent-color: var(--gold);
+      cursor: pointer;
+    }
+
+    .option-row__key {
+      display: inline-grid;
+      place-items: center;
+      width: 1.85rem;
+      height: 1.85rem;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      font-family: var(--font-display);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--gold-soft);
+      transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+    }
+
+    .option-row:has(input[type="radio"]:checked) .option-row__key {
+      border-color: var(--gold);
+      background: rgba(212, 175, 55, 0.22);
+      color: var(--gold-pale);
+    }
+
+    .option-row__text { padding: 0.5rem 0.7rem; }
+
+    .option-row__tag {
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold-soft);
+      opacity: 0;
+      transition: opacity 160ms ease;
+    }
+
+    .option-row:has(input[type="radio"]:checked) .option-row__tag { opacity: 1; }
+
+    /* Acciones y estados */
+    .actions { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 0.15rem; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      min-height: 2.85rem;
+      padding: 0.75rem 1.5rem;
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      background: rgba(244, 241, 234, 0.045);
+      color: var(--ivory);
+      font-family: var(--font-body);
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform 160ms var(--ease-out), border-color 160ms ease, box-shadow 280ms var(--ease-out), background-color 160ms ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      border-color: var(--gold-soft);
+      box-shadow: 0 10px 26px -14px rgba(212, 175, 55, 0.55);
+    }
+
+    .btn:active:not(:disabled) { transform: translateY(0) scale(0.985); }
+
+    .btn:disabled { cursor: not-allowed; opacity: 0.45; box-shadow: none; }
+
+    .btn--gold {
+      border-color: transparent;
+      background: linear-gradient(135deg, #F1D79B 0%, #E6C27A 28%, #D4AF37 62%, #B58F27 100%);
+      color: #1A1405;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
+      box-shadow: 0 12px 30px -14px rgba(212, 175, 55, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    }
+
+    .btn--gold:hover:not(:disabled) { border-color: transparent; }
+
+    .btn--ghost { background: rgba(11, 19, 43, 0.35); border-color: var(--line); color: var(--ivory-dim); }
+
+    .btn--ghost:hover:not(:disabled) { color: var(--ivory); background: rgba(244, 241, 234, 0.06); }
+
+    .btn--small { min-height: 2.35rem; padding: 0.55rem 1.05rem; font-size: 0.72rem; }
+
+    .form-status,
+    .copy-status {
+      min-height: 1.35rem;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      color: var(--ivory-faint);
+    }
+
+    .form-status[data-tone="success"],
+    .copy-status[data-tone="success"] { color: var(--correct); }
+
+    .form-status[data-tone="error"],
+    .copy-status[data-tone="error"] { color: #F0A28C; }
+
+    /* ------------------------------- Salida ------------------------------- */
+    .output-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .output-head__intro { min-width: 0; }
+
+    .output-head .panel__intro { margin-bottom: 0; }
+
+    .output {
+      margin: 0;
+      padding: 1rem 1.05rem;
+      max-height: min(64vh, 640px);
+      overflow: auto;
+      border: 1px solid rgba(212, 175, 55, 0.22);
+      border-radius: var(--radius-md);
+      background: rgba(7, 13, 31, 0.78);
+      box-shadow: inset 0 2px 14px rgba(0, 0, 0, 0.4);
+      color: #E9E4D6;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      tab-size: 2;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(212, 175, 55, 0.32) transparent;
+    }
+
+    .output::-webkit-scrollbar { width: 8px; height: 8px; }
+    .output::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.3); border-radius: 999px; }
+
+    .output.is-placeholder { color: var(--ivory-faint); font-family: var(--font-body); font-size: 0.84rem; white-space: pre-wrap; }
+
+    .output code { font: inherit; color: inherit; }
+
+    /* A 1280 px las líneas con hashes de 64 caracteres deben caber enteras. */
+    @media (max-width: 1320px) {
+      .output {
+        padding: 1rem 0.85rem;
+        font-size: 0.62rem;
+      }
+    }
+
+    .output-note {
+      margin-top: 0.7rem;
+      font-size: 0.72rem;
+      line-height: 1.55;
+      color: var(--ivory-faint);
+    }
+
+    /* -------------------------------- Pie -------------------------------- */
+    .tool-footer {
+      width: 100%;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 0.2rem clamp(1rem, 3vw, 2rem) 2rem;
+      font-size: 0.72rem;
+      line-height: 1.6;
+      color: var(--ivory-faint);
+    }
+
+    /* ----------------------------- Responsive ---------------------------- */
+    @media (max-width: 1260px) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      .output-panel { position: static; }
+      .output { max-height: 60vh; }
+    }
+
+    @media (max-width: 620px) {
+      .grid-2 { grid-template-columns: minmax(0, 1fr); }
+      .tool-header { align-items: flex-start; }
+      .tool-header__note { padding-bottom: 0; }
+      .brand__sigil { width: 2.5rem; height: 2.5rem; }
+      .actions .btn { flex: 1 1 100%; }
+      .output-head { flex-direction: column; align-items: stretch; }
+      .output-head .btn { align-self: flex-start; }
+      .output { font-size: 0.68rem; padding: 0.85rem; }
+      .option-row__tag { display: none; }
+      .option-row { grid-template-columns: auto minmax(0, 1fr); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+      }
+      .btn:hover:not(:disabled) { transform: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="tool-header">
+    <div class="brand">
+      <svg class="brand__sigil" viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false">
+        <circle cx="24" cy="24" r="20.5" stroke="currentColor" stroke-width="1.2" opacity=".75" />
+        <circle cx="24" cy="24" r="15" stroke="currentColor" stroke-width=".9" stroke-dasharray="2 4" opacity=".55" />
+        <path d="M24 10.5c1.3 6.9 2.3 7.9 9.2 9.2-6.9 1.3-7.9 2.3-9.2 9.2-1.3-6.9-2.3-7.9-9.2-9.2 6.9-1.3 7.9-2.3 9.2-9.2z" fill="currentColor" />
+        <circle cx="24" cy="36.5" r="1.4" fill="currentColor" opacity=".8" />
+      </svg>
+      <div>
+        <p class="eyebrow">Herramienta local · fuera del juego</p>
+        <h1>Generador de <em>hashes</em></h1>
+      </div>
+    </div>
+    <p class="tool-header__note">SHA-256 con salt · misma fórmula que <code>js/crypto.js</code></p>
+  </header>
+
+  <main class="layout">
+
+    <!-- ============================== FORMULARIO ============================== -->
+    <section class="panel" aria-labelledby="form-title">
+      <h2 id="form-title">Datos de entrada</h2>
+      <p class="panel__intro">
+        Fórmula: <code>SHA-256(salt + texto con trim y minúsculas)</code>. Todo se calcula en tu navegador;
+        nada se envía a ningún servidor.
+      </p>
+
+      <form id="hash-form" novalidate autocomplete="off">
+        <div class="grid-2">
+          <div class="field">
+            <label class="field__label" for="salt">Salt <span class="field__optional">texto secreto</span></label>
+            <input class="input" id="salt" name="salt" type="text" value="mellon" placeholder="p. ej. mellon" spellcheck="false" autocapitalize="off" />
+          </div>
+          <div class="field">
+            <label class="field__label" for="code">Código de desbloqueo <span class="field__optional">6 dígitos</span></label>
+            <input class="input input--code" id="code" name="code" type="text" inputmode="numeric" maxlength="6" value="281911" placeholder="281911" spellcheck="false" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="message">Mensaje de prueba en español</label>
+          <textarea class="input" id="message" name="message" rows="2" placeholder="Escribe una frase; se dividirá en palabras automáticamente.">la luz de las estrellas brilla</textarea>
+          <p class="field__hint">
+            Se separa por palabras e ignora los signos de puntuación. Marca las palabras que el jugador
+            solo puede resolver consultando su carta física.
+          </p>
+        </div>
+
+        <div class="preview" id="words-preview" aria-live="polite"></div>
+
+        <fieldset class="trivia">
+          <legend class="trivia__legend">
+            <label class="toggle" for="trivia-enabled">
+              <input type="checkbox" id="trivia-enabled" aria-controls="trivia-body" aria-expanded="false" />
+              <span>Incluir pregunta de trivia <span class="field__optional">opcional</span></span>
+            </label>
+          </legend>
+
+          <div class="trivia__body" id="trivia-body" hidden>
+            <div class="field">
+              <label class="field__label" for="trivia-id">ID de la trivia <span class="field__optional">opcional</span></label>
+              <input class="input" id="trivia-id" type="text" placeholder="Si lo dejas vacío se genera a partir de la pregunta" spellcheck="false" autocapitalize="off" />
+            </div>
+
+            <div class="field">
+              <label class="field__label" for="trivia-question">Pregunta</label>
+              <input class="input" id="trivia-question" type="text" placeholder="¿Qué significa «mellon» en sindarin?" />
+            </div>
+
+            <div class="options" id="trivia-options" role="radiogroup" aria-label="Opciones de la trivia. Marca la correcta con el círculo.">
+              <div class="option-row">
+                <label class="option-row__pick">
+                  <input type="radio" name="trivia-correct" value="A" aria-label="Marcar la opción A como correcta" />
+                  <span class="option-row__key" aria-hidden="true">A</span>
+                </label>
+                <input class="input option-row__text" id="option-a" type="text" data-option="A" placeholder="Texto de la opción A" aria-label="Texto de la opción A" />
+                <span class="option-row__tag" aria-hidden="true">Correcta</span>
+              </div>
+              <div class="option-row">
+                <label class="option-row__pick">
+                  <input type="radio" name="trivia-correct" value="B" aria-label="Marcar la opción B como correcta" />
+                  <span class="option-row__key" aria-hidden="true">B</span>
+                </label>
+                <input class="input option-row__text" id="option-b" type="text" data-option="B" placeholder="Texto de la opción B" aria-label="Texto de la opción B" />
+                <span class="option-row__tag" aria-hidden="true">Correcta</span>
+              </div>
+              <div class="option-row">
+                <label class="option-row__pick">
+                  <input type="radio" name="trivia-correct" value="C" aria-label="Marcar la opción C como correcta" />
+                  <span class="option-row__key" aria-hidden="true">C</span>
+                </label>
+                <input class="input option-row__text" id="option-c" type="text" data-option="C" placeholder="Texto de la opción C" aria-label="Texto de la opción C" />
+                <span class="option-row__tag" aria-hidden="true">Correcta</span>
+              </div>
+              <div class="option-row">
+                <label class="option-row__pick">
+                  <input type="radio" name="trivia-correct" value="D" aria-label="Marcar la opción D como correcta" />
+                  <span class="option-row__key" aria-hidden="true">D</span>
+                </label>
+                <input class="input option-row__text" id="option-d" type="text" data-option="D" placeholder="Texto de la opción D" aria-label="Texto de la opción D" />
+                <span class="option-row__tag" aria-hidden="true">Correcta</span>
+              </div>
+            </div>
+
+            <p class="field__hint">
+              Marca el círculo de la opción correcta. En el bloque generado solo se incluye su hash,
+              nunca la respuesta en claro.
+            </p>
+          </div>
+        </fieldset>
+
+        <div class="actions">
+          <button class="btn btn--gold" id="generate-btn" type="submit">Generar</button>
+          <button class="btn btn--ghost" id="clear-btn" type="button">Limpiar</button>
+        </div>
+
+        <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <!-- ================================ SALIDA ================================ -->
+    <section class="panel output-panel" aria-labelledby="output-title">
+      <div class="output-head">
+        <div class="output-head__intro">
+          <h2 id="output-title">Bloque para js/config.js</h2>
+          <p class="panel__intro">Pega cada sección en su lugar correspondiente del archivo.</p>
+        </div>
+        <button class="btn btn--ghost btn--small" id="copy-btn" type="button" disabled>Copiar</button>
+      </div>
+
+      <pre class="output is-placeholder" id="output" tabindex="0" aria-label="Bloque de código generado"><code id="output-code">Rellena el formulario y pulsa «Generar»…</code></pre>
+      <p class="output-note">
+        Cada palabra incluye su <code>hash</code> SHA-256 y su <code>answer</code> en español (necesaria para las
+        casillas, el autocompletado del Palantír y el mensaje final). La validación usa siempre el hash. Si añades
+        una trivia, se incluye la pregunta con sus opciones y el hash de la opción correcta.
+      </p>
+      <p class="output-note">
+        Para cambiar la carta activa de una prueba rápida, edita <code>js/letter.js</code>; no necesitas generar ni copiar hashes.
+      </p>
+      <p class="copy-status" id="copy-status" role="status" aria-live="polite"></p>
+    </section>
+
+  </main>
+
+  <footer class="tool-footer">
+    <p>Herramienta independiente del juego principal. Usa la Web Crypto API del navegador; si tu navegador no la ofrece, sirve la carpeta por <code>localhost</code>.</p>
+  </footer>
+
+  <noscript>
+    <p style="max-width:1320px;margin:0 auto;padding:1rem 2rem 2rem;color:#F0A28C;">
+      Esta herramienta necesita JavaScript para calcular los hashes SHA-256.
+    </p>
+  </noscript>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ------------------------------ Utilidades ------------------------------ */
+
+      const $ = (id) => document.getElementById(id);
+      const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
+
+      const encoder = new TextEncoder();
+      const OPTION_KEYS = ['A', 'B', 'C', 'D'];
+      const PLACEHOLDER = 'Rellena el formulario y pulsa «Generar»…';
+
+      /**
+       * Misma normalización que js/crypto.js: trim() + toLowerCase().
+       * @param {*} text
+       * @returns {string}
+       */
+      function normalize(text) {
+        return String(text == null ? '' : text).trim().toLowerCase();
+      }
+
+      /**
+       * Calcula SHA-256(salt + texto normalizado) en hexadecimal.
+       * No importa js/crypto.js para que la herramienta sea autocontenida.
+       * @param {*} text
+       * @param {string} salt
+       * @returns {Promise<string>}
+       */
+      async function sha256WithSalt(text, salt) {
+        const subtle = globalThis.crypto && globalThis.crypto.subtle;
+        if (!subtle) {
+          throw new Error('La Web Crypto API no está disponible en este contexto. Abre la herramienta en un navegador moderno o sírvela por http://localhost.');
+        }
+
+        const salted = String(salt == null ? '' : salt) + normalize(text);
+        const digest = await subtle.digest('SHA-256', encoder.encode(salted));
+        const bytes = new Uint8Array(digest);
+
+        let hex = '';
+        for (let i = 0; i < bytes.length; i += 1) {
+          hex += bytes[i].toString(16).padStart(2, '0');
+        }
+        return hex;
+      }
+
+      /**
+       * Separa el mensaje en palabras: quita signos de puntuación en los extremos
+       * y pasa a minúsculas (la misma normalización que aplica crypto.js).
+       * @param {string} message
+       * @returns {string[]}
+       */
+      function parseWords(message) {
+        return String(message == null ? '' : message)
+          .split(/\s+/)
+          .map((token) => token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').toLowerCase())
+          .filter(Boolean);
+      }
+
+      /** Convierte una pregunta en un id tipo slug: «¿Qué significa...?» -> «que-significa». */
+      function slugify(text) {
+        return normalize(text)
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 48)
+          .replace(/-+$/g, '');
+      }
+
+      /** Escapa una cadena para incrustarla entre comillas simples en JS. */
+      function jsString(value) {
+        return "'" + String(value == null ? '' : value)
+          .replace(/\\/g, '\\\\')
+          .replace(/'/g, "\\'")
+          .replace(/\r/g, '\\r')
+          .replace(/\n/g, '\\n')
+          .replace(/\u2028/g, '\\u2028')
+          .replace(/\u2029/g, '\\u2029') + "'";
+      }
+
+      /* --------------------------------- DOM ---------------------------------- */
+
+      const form = $('hash-form');
+      const saltInput = $('salt');
+      const codeInput = $('code');
+      const messageInput = $('message');
+      const preview = $('words-preview');
+      const triviaEnabled = $('trivia-enabled');
+      const triviaBody = $('trivia-body');
+      const triviaId = $('trivia-id');
+      const triviaQuestion = $('trivia-question');
+      const optionInputs = {
+        A: $('option-a'),
+        B: $('option-b'),
+        C: $('option-c'),
+        D: $('option-d')
+      };
+      const correctRadios = $$('input[name="trivia-correct"]', form);
+      const generateButton = $('generate-btn');
+      const clearButton = $('clear-btn');
+      const copyButton = $('copy-btn');
+      const formStatus = $('form-status');
+      const copyStatus = $('copy-status');
+      const output = $('output');
+      const outputCode = $('output-code');
+
+      /* Estado de la vista previa de palabras. */
+      let physicalIndexes = new Set();
+      let words = [];
+
+      /* Último bloque generado; solo se copia si sigue siendo válido. */
+      let lastOutput = '';
+
+      /* ------------------------------ Mensajes UI ----------------------------- */
+
+      function setFormStatus(message, tone) {
+        formStatus.textContent = message || '';
+        if (tone) formStatus.dataset.tone = tone;
+        else delete formStatus.dataset.tone;
+      }
+
+      function setCopyStatus(message, tone) {
+        copyStatus.textContent = message || '';
+        if (tone) copyStatus.dataset.tone = tone;
+        else delete copyStatus.dataset.tone;
+      }
+
+      function markInvalid(field) {
+        if (!field) return;
+        field.classList.add('is-invalid');
+        field.setAttribute('aria-invalid', 'true');
+      }
+
+      function clearInvalid() {
+        $$('.is-invalid', form).forEach((field) => {
+          field.classList.remove('is-invalid');
+          field.removeAttribute('aria-invalid');
+        });
+      }
+
+      function invalidateOutput() {
+        lastOutput = '';
+        copyButton.disabled = true;
+        output.classList.add('is-placeholder');
+        outputCode.textContent = PLACEHOLDER;
+        setCopyStatus('');
+      }
+
+      /* ------------------------------ Vista previa ---------------------------- */
+
+      function renderWords() {
+        words = parseWords(messageInput.value);
+
+        /* Descarta marcas que ya no correspondan a ninguna palabra. */
+        Array.from(physicalIndexes).forEach((index) => {
+          if (index >= words.length) physicalIndexes.delete(index);
+        });
+
+        preview.textContent = '';
+
+        const meta = document.createElement('p');
+        meta.className = 'preview__meta';
+        meta.textContent = words.length
+          ? words.length + (words.length === 1 ? ' palabra' : ' palabras') + ' · marca las de carta física'
+          : 'Sin palabras todavía';
+        preview.appendChild(meta);
+
+        if (!words.length) {
+          const empty = document.createElement('p');
+          empty.className = 'preview__empty';
+          empty.textContent = 'Escribe un mensaje para dividirlo en palabras.';
+          preview.appendChild(empty);
+          return;
+        }
+
+        const chips = document.createElement('div');
+        chips.className = 'chips';
+
+        words.forEach((word, index) => {
+          const isPhysical = physicalIndexes.has(index);
+
+          const chip = document.createElement('label');
+          chip.className = 'chip' + (isPhysical ? ' is-physical' : '');
+
+          const num = document.createElement('span');
+          num.className = 'chip__num';
+          num.setAttribute('aria-hidden', 'true');
+          num.textContent = String(index + 1);
+
+          const text = document.createElement('span');
+          text.className = 'chip__word';
+          text.textContent = word;
+
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.checked = isPhysical;
+          checkbox.dataset.index = String(index);
+          checkbox.setAttribute('aria-label', 'Marcar «' + word + '» como solo carta física');
+
+          const tag = document.createElement('span');
+          tag.className = 'chip__check';
+          tag.setAttribute('aria-hidden', 'true');
+          tag.textContent = 'física';
+
+          chip.append(num, text, checkbox, tag);
+          chips.appendChild(chip);
+        });
+
+        preview.appendChild(chips);
+      }
+
+      preview.addEventListener('change', (event) => {
+        const checkbox = event.target.closest('input[type="checkbox"][data-index]');
+        if (!checkbox) return;
+
+        const index = Number(checkbox.dataset.index);
+        if (checkbox.checked) physicalIndexes.add(index);
+        else physicalIndexes.delete(index);
+
+        const chip = checkbox.closest('.chip');
+        if (chip) chip.classList.toggle('is-physical', checkbox.checked);
+      });
+
+      /* --------------------------------- Trivia -------------------------------- */
+
+      function syncTrivia() {
+        const enabled = triviaEnabled.checked;
+        triviaBody.hidden = !enabled;
+        triviaEnabled.setAttribute('aria-expanded', enabled ? 'true' : 'false');
+      }
+
+      /* ------------------------------- Generación ------------------------------ */
+
+      function buildOutput(data) {
+        const lines = [];
+
+        lines.push('/* ==== CONFIG.game: sustituye salt, sealHash y words ==== */');
+        lines.push('salt: ' + jsString(data.salt) + ',');
+        lines.push('sealHash: ' + jsString(data.sealHash) + ',');
+        lines.push('words: [');
+
+        data.wordHashes.forEach((hash, index) => {
+          const physical = data.physical.has(index);
+          const comma = index < data.wordHashes.length - 1 ? ',' : '';
+          const answer = jsString(data.words[index]);
+
+          lines.push('  // palabra ' + (index + 1) + (physical ? ' (solo carta física)' : ''));
+
+          /* Una propiedad por línea: las líneas con hash de 64 caracteres
+             no deben superar los 79 caracteres. */
+          lines.push('  {');
+          lines.push('    hash: ' + jsString(hash) + ',');
+          lines.push('    answer: ' + answer + (physical ? ',' : ''));
+          if (physical) lines.push('    physicalOnly: true');
+          lines.push('  }' + comma);
+        });
+
+        lines.push('],');
+
+        if (data.trivia) {
+          lines.push('');
+          lines.push('/* ==== CONFIG.ORACLE_TRIVIA: añade este objeto al array ==== */');
+          lines.push('{');
+          lines.push('  id: ' + jsString(data.trivia.id) + ',');
+          lines.push('  question: ' + jsString(data.trivia.question) + ',');
+          lines.push('  options: {');
+          OPTION_KEYS.forEach((key, index) => {
+            const comma = index < OPTION_KEYS.length - 1 ? ',' : '';
+            lines.push('    ' + key + ': ' + jsString(data.trivia.options[key]) + comma);
+          });
+          lines.push('  },');
+          lines.push('  correctHash: ' + jsString(data.trivia.correctHash));
+          lines.push('}');
+        }
+
+        return lines.join('\n');
+      }
+
+      async function generate() {
+        clearInvalid();
+        setFormStatus('');
+        invalidateOutput();
+
+        const salt = saltInput.value;
+        const code = codeInput.value.replace(/\D/g, '');
+        const messageWords = parseWords(messageInput.value);
+        const snapshotPhysical = new Set(physicalIndexes);
+
+        const errors = [];
+        let firstInvalid = null;
+
+        const flag = (field, text) => {
+          markInvalid(field);
+          if (!firstInvalid) firstInvalid = field;
+          if (text) errors.push(text);
+        };
+
+        if (!salt.trim()) flag(saltInput, 'Escribe un salt (texto secreto).');
+        if (code.length !== 6) flag(codeInput, 'El código de desbloqueo debe tener exactamente 6 dígitos.');
+        if (!messageWords.length) flag(messageInput, 'Escribe un mensaje con al menos una palabra.');
+
+        let trivia = null;
+
+        if (triviaEnabled.checked) {
+          const questionValue = triviaQuestion.value.trim();
+          const optionValues = {};
+          const missingOptions = [];
+
+          OPTION_KEYS.forEach((key) => {
+            const value = optionInputs[key].value.trim();
+            optionValues[key] = value;
+            if (!value) missingOptions.push(key);
+          });
+
+          const selected = correctRadios.find((radio) => radio.checked) || null;
+
+          if (!questionValue) flag(triviaQuestion, 'Escribe la pregunta de la trivia.');
+
+          if (missingOptions.length) {
+            missingOptions.forEach((key) => markInvalid(optionInputs[key]));
+            if (!firstInvalid) firstInvalid = optionInputs[missingOptions[0]];
+            errors.push('Completa las cuatro opciones (A, B, C y D) de la trivia.');
+          }
+
+          if (!selected) {
+            if (!firstInvalid) firstInvalid = correctRadios[0];
+            errors.push('Marca cuál es la opción correcta de la trivia.');
+          }
+
+          if (questionValue && !missingOptions.length && selected) {
+            trivia = {
+              id: triviaId.value.trim() || slugify(questionValue) || 'trivia-1',
+              question: questionValue,
+              options: optionValues,
+              correctText: optionValues[selected.value]
+            };
+          }
+        }
+
+        if (errors.length) {
+          setFormStatus(errors.join(' '), 'error');
+          if (firstInvalid && typeof firstInvalid.focus === 'function') firstInvalid.focus();
+          return;
+        }
+
+        /* Todo válido: calcular los hashes. */
+        generateButton.disabled = true;
+        form.setAttribute('aria-busy', 'true');
+        setFormStatus('Calculando hashes…');
+
+        try {
+          const sealHash = await sha256WithSalt(code, salt);
+          const wordHashes = await Promise.all(messageWords.map((word) => sha256WithSalt(word, salt)));
+
+          let triviaWithHash = null;
+          if (trivia) {
+            const correctHash = await sha256WithSalt(trivia.correctText, salt);
+            triviaWithHash = {
+              id: trivia.id,
+              question: trivia.question,
+              options: trivia.options,
+              correctHash: correctHash
+            };
+          }
+
+          const block = buildOutput({
+            salt: salt,
+            sealHash: sealHash,
+            words: messageWords,
+            wordHashes: wordHashes,
+            physical: snapshotPhysical,
+            trivia: triviaWithHash
+          });
+
+          lastOutput = block;
+          output.classList.remove('is-placeholder');
+          outputCode.textContent = block;
+          copyButton.disabled = false;
+          setCopyStatus('');
+
+          const parts = [messageWords.length + (messageWords.length === 1 ? ' palabra' : ' palabras')];
+          if (triviaWithHash) parts.push('1 trivia');
+          setFormStatus('Bloque generado: ' + parts.join(' y ') + '. Listo para copiar.', 'success');
+        } catch (error) {
+          console.error(error);
+          setFormStatus((error && error.message) || 'No se pudieron calcular los hashes.', 'error');
+        } finally {
+          generateButton.disabled = false;
+          form.removeAttribute('aria-busy');
+        }
+      }
+
+      async function copyOutput() {
+        if (!lastOutput) return;
+
+        let copied = false;
+
+        if (window.isSecureContext && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          try {
+            await navigator.clipboard.writeText(lastOutput);
+            copied = true;
+          } catch (error) {
+            copied = false;
+          }
+        }
+
+        if (!copied) {
+          const helper = document.createElement('textarea');
+          helper.value = lastOutput;
+          helper.setAttribute('readonly', '');
+          helper.style.position = 'fixed';
+          helper.style.top = '-1000px';
+          helper.style.opacity = '0';
+          document.body.appendChild(helper);
+          helper.select();
+          try {
+            copied = document.execCommand('copy');
+          } catch (error) {
+            copied = false;
+          }
+          document.body.removeChild(helper);
+        }
+
+        if (copied) {
+          setCopyStatus('Bloque copiado al portapapeles.', 'success');
+          return;
+        }
+
+        /* Último recurso: seleccionar el texto para que se copie con Ctrl+C. */
+        const range = document.createRange();
+        range.selectNodeContents(output);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        setCopyStatus('No se pudo copiar automáticamente. El bloque quedó seleccionado: pulsa Ctrl+C.', 'error');
+      }
+
+      function clearAll() {
+        saltInput.value = '';
+        codeInput.value = '';
+        messageInput.value = '';
+        triviaEnabled.checked = false;
+        triviaId.value = '';
+        triviaQuestion.value = '';
+        OPTION_KEYS.forEach((key) => {
+          optionInputs[key].value = '';
+        });
+        correctRadios.forEach((radio) => {
+          radio.checked = false;
+        });
+
+        physicalIndexes = new Set();
+        clearInvalid();
+        syncTrivia();
+        renderWords();
+        invalidateOutput();
+        setFormStatus('');
+        saltInput.focus();
+      }
+
+      /* ------------------------------- Eventos -------------------------------- */
+
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        generate();
+      });
+
+      form.addEventListener('input', (event) => {
+        const field = event.target;
+        if (field && field.classList && field.classList.contains('is-invalid')) {
+          field.classList.remove('is-invalid');
+          field.removeAttribute('aria-invalid');
+        }
+      });
+
+      codeInput.addEventListener('input', () => {
+        const digits = codeInput.value.replace(/\D/g, '').slice(0, 6);
+        if (codeInput.value !== digits) codeInput.value = digits;
+      });
+
+      messageInput.addEventListener('input', renderWords);
+      triviaEnabled.addEventListener('change', syncTrivia);
+      clearButton.addEventListener('click', clearAll);
+      copyButton.addEventListener('click', copyOutput);
+
+      /* ----------------------------- Inicialización --------------------------- */
+
+      syncTrivia();
+      renderWords();
+      invalidateOutput();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,369 @@
+/* ==========================================================================
+   animations.css — Brillo dorado, shake de error y transiciones de pantalla
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Keyframes
+   -------------------------------------------------------------------------- */
+
+/* Brillo dorado que recorre botones y superficies */
+@keyframes goldShimmer {
+  0% {
+    background-position: -180% 0;
+  }
+  55%,
+  100% {
+    background-position: 180% 0;
+  }
+}
+
+/* Pulso suave de resplandor dorado */
+@keyframes goldPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.03);
+  }
+}
+
+/* Rotación lenta del anillo del sello */
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Error en palabra: sacudida horizontal */
+@keyframes shake {
+  10%,
+  90% {
+    transform: translateX(-1px);
+  }
+  20%,
+  80% {
+    transform: translateX(2px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-4px);
+  }
+  40%,
+  60% {
+    transform: translateX(4px);
+  }
+}
+
+/* Aparición de una palabra descifrada */
+@keyframes wordReveal {
+  0% {
+    opacity: 0.35;
+    transform: translateY(4px) scale(0.94);
+    filter: brightness(1.8);
+  }
+  60% {
+    transform: translateY(0) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: brightness(1);
+  }
+}
+
+/* Entrada de vista */
+@keyframes viewIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.995);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+/* Salida de vista */
+@keyframes viewOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.995);
+    filter: blur(2px);
+  }
+}
+
+/* Entrada de modal */
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes backdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Destello del sello al abrirse */
+@keyframes sealFlash {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  35% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+/* Centelleo de estrellas */
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+/* Flotación muy sutil */
+@keyframes floatSoft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. Transiciones entre pantallas
+   -------------------------------------------------------------------------- */
+/* Sin fill-mode: al terminar, la vista recupera su estado normal sin transform
+   ni filter, para que la barra fija y el glosario sticky funcionen con normalidad. */
+.view.is-active {
+  animation: viewIn var(--dur-slow) var(--ease-out);
+}
+
+.view.is-leaving {
+  animation: viewOut 220ms ease-in both;
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------------------------
+   3. Brillo dorado
+   -------------------------------------------------------------------------- */
+
+/* Barrido de luz sobre los botones dorados */
+.btn--gold::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    110deg,
+    rgba(255, 255, 255, 0) 30%,
+    rgba(255, 255, 255, 0.5) 48%,
+    rgba(255, 255, 255, 0.15) 56%,
+    rgba(255, 255, 255, 0) 70%
+  );
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: goldShimmer 7s ease-in-out infinite;
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+/* Brillo sobre el progreso */
+.progress__fill {
+  animation: goldShimmer 6s linear infinite;
+}
+
+/* Halo pulsante del emblema del sello */
+.seal__emblem::before {
+  animation: goldPulse 5.5s ease-in-out infinite;
+}
+
+.seal__ring-rotate {
+  animation: spinSlow 90s linear infinite;
+}
+
+/* Estrellas del fondo */
+.ambient__stars {
+  animation: twinkle 9s ease-in-out infinite alternate;
+}
+
+/* Título del sello con resplandor suave */
+.seal__title {
+  animation: floatSoft 9s ease-in-out infinite;
+}
+
+/* El emblema de victoria respira */
+.victory__seal {
+  animation: floatSoft 6s ease-in-out infinite;
+}
+
+/* --------------------------------------------------------------------------
+   4. Estados de error y acierto
+   -------------------------------------------------------------------------- */
+
+/* Sacudida al marcar una palabra como incorrecta */
+.word.is-wrong,
+.is-shaking {
+  animation: shake 480ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* La leyenda muestra los estados sin animarse */
+.legend .word {
+  animation: none !important;
+}
+
+/* Aparición de una palabra correcta */
+.word.is-correct {
+  animation: wordReveal 520ms var(--ease-out) both;
+}
+
+/* Sacudida de los dígitos del sello cuando el código falla */
+.seal-digits.is-error {
+  animation: shake 480ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* Feedback de trivia */
+.trivia-option.is-wrong {
+  animation: shake 480ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* --------------------------------------------------------------------------
+   5. Modales
+   -------------------------------------------------------------------------- */
+dialog[open] {
+  animation: modalIn 340ms var(--ease-out) both;
+}
+
+dialog[open]::backdrop {
+  animation: backdropIn 300ms ease both;
+}
+
+/* --------------------------------------------------------------------------
+   5b. Palantír y pantalla final
+   -------------------------------------------------------------------------- */
+
+/* Pulso de carga del botón del Palantír */
+@keyframes oracleCharge {
+  0% {
+    box-shadow: 0 0 0 0 rgba(230, 194, 122, 0), 0 0 0 rgba(212, 175, 55, 0);
+    transform: scale(1);
+  }
+  22% {
+    box-shadow: 0 0 0 5px rgba(230, 194, 122, 0.28), 0 0 36px 6px rgba(212, 175, 55, 0.85);
+    transform: scale(1.035);
+  }
+  48% {
+    box-shadow: 0 0 0 2px rgba(230, 194, 122, 0.16), 0 0 24px 2px rgba(212, 175, 55, 0.6);
+    transform: scale(1.01);
+  }
+  72% {
+    box-shadow: 0 0 0 5px rgba(230, 194, 122, 0.24), 0 0 32px 5px rgba(212, 175, 55, 0.78);
+    transform: scale(1.03);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(230, 194, 122, 0), 0 0 0 rgba(212, 175, 55, 0);
+    transform: scale(1);
+  }
+}
+
+@keyframes badgePop {
+  0%,
+  100% {
+    transform: scale(1);
+    background: rgba(212, 175, 55, 0.16);
+  }
+  25%,
+  70% {
+    transform: scale(1.28);
+    background: rgba(243, 226, 179, 0.42);
+  }
+  48% {
+    transform: scale(1.08);
+  }
+}
+
+.btn--oracle.is-charged {
+  border-color: var(--gold-soft);
+  color: var(--gold-pale);
+  animation: oracleCharge 1.7s var(--ease-out) 2;
+}
+
+.btn--oracle.is-charged .badge {
+  animation: badgePop 1.7s var(--ease-out) 2;
+}
+
+.btn--oracle.is-empty {
+  opacity: 0.72;
+}
+
+/* Aparición de una palabra acertada (tarjeta del transcriptor) */
+.word-card.is-correct {
+  animation: wordReveal 520ms var(--ease-out) both;
+}
+
+/* El emblema de la pantalla final respira */
+.completed__seal {
+  animation: floatSoft 6s ease-in-out infinite;
+}
+
+/* --------------------------------------------------------------------------
+   6. Accesibilidad: movimiento reducido
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .btn:hover,
+  .seal-digit:focus,
+  .trivia-option:hover:not(:disabled) {
+    transform: none;
+  }
+
+  .toast {
+    transform: translate(-50%, 0);
+  }
+}

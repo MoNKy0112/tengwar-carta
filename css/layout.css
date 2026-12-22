@@ -1,0 +1,1938 @@
+/* ==========================================================================
+   layout.css — Estructura, composición y responsividad
+   Escritorio y móvil: carta a ancho completo + barra fija con Glosario y Palantír
+   El glosario se despliega por encima de la carta desde la barra fija.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Estructura general
+   -------------------------------------------------------------------------- */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 999;
+  padding: 0.7rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--gold);
+  color: #1A1405;
+  font-weight: 600;
+  text-decoration: none;
+  transition: top var(--dur-fast) ease;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ambient__glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.5;
+}
+
+.ambient__glow--gold {
+  top: -18vw;
+  right: -12vw;
+  width: min(60vw, 720px);
+  aspect-ratio: 1;
+  background: radial-gradient(circle, rgba(212, 175, 55, 0.22) 0%, rgba(212, 175, 55, 0) 68%);
+}
+
+.ambient__glow--blue {
+  bottom: -22vw;
+  left: -16vw;
+  width: min(70vw, 860px);
+  aspect-ratio: 1;
+  background: radial-gradient(circle, rgba(92, 124, 196, 0.2) 0%, rgba(92, 124, 196, 0) 68%);
+}
+
+.ambient__stars {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(1.4px 1.4px at 12% 18%, rgba(244, 241, 234, 0.75), transparent 100%),
+    radial-gradient(1px 1px at 27% 64%, rgba(230, 194, 122, 0.6), transparent 100%),
+    radial-gradient(1.2px 1.2px at 43% 32%, rgba(244, 241, 234, 0.5), transparent 100%),
+    radial-gradient(1px 1px at 58% 78%, rgba(244, 241, 234, 0.55), transparent 100%),
+    radial-gradient(1.6px 1.6px at 72% 22%, rgba(230, 194, 122, 0.5), transparent 100%),
+    radial-gradient(1px 1px at 86% 58%, rgba(244, 241, 234, 0.6), transparent 100%),
+    radial-gradient(1.2px 1.2px at 92% 86%, rgba(230, 194, 122, 0.4), transparent 100%),
+    radial-gradient(1px 1px at 8% 88%, rgba(244, 241, 234, 0.45), transparent 100%);
+  background-size: 420px 420px;
+  background-repeat: repeat;
+  opacity: 0.55;
+}
+
+/* --------------------------------------------------------------------------
+   2. Barra superior
+   -------------------------------------------------------------------------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-topbar);
+  display: flex;
+  align-items: center;
+  height: var(--topbar-h);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.14);
+  background: linear-gradient(180deg, rgba(11, 19, 43, 0.92) 0%, rgba(11, 19, 43, 0.62) 100%);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  backdrop-filter: blur(14px) saturate(1.15);
+}
+
+.topbar__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  max-width: var(--content-max);
+  margin-inline: auto;
+  padding: 0.65rem var(--gutter);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-width: 0;
+}
+
+.brand__sigil {
+  width: 2.4rem;
+  height: 2.4rem;
+  flex: none;
+  color: var(--gold-soft);
+  filter: drop-shadow(0 0 12px rgba(212, 175, 55, 0.35));
+}
+
+.brand__text {
+  min-width: 0;
+}
+
+.brand__title {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+  white-space: nowrap;
+}
+
+.brand__subtitle {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.64rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: var(--ivory-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: none;
+}
+
+body[data-view="locked"] #btn-restart {
+  display: none;
+}
+
+/* En la pantalla final el botón de reiniciar también está en el panel central */
+body[data-view="completed"] #btn-restart {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   3. Contenedor principal y vistas
+   -------------------------------------------------------------------------- */
+.app {
+  width: 100%;
+  max-width: var(--content-max);
+  margin-inline: auto;
+  padding: clamp(1.25rem, 3.2vw, 2.5rem) var(--gutter) clamp(2.5rem, 6vw, 4.5rem);
+}
+
+.view {
+  display: none;
+}
+
+.view.is-active {
+  display: block;
+}
+
+.view--seal.is-active {
+  display: grid;
+  place-items: center;
+  min-height: calc(100vh - var(--topbar-h) - 10rem);
+  min-height: calc(100dvh - var(--topbar-h) - 10rem);
+}
+
+/* --------------------------------------------------------------------------
+   4. Pantalla del sello
+   -------------------------------------------------------------------------- */
+.seal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(36rem, 100%);
+  text-align: center;
+}
+
+.seal__emblem {
+  position: relative;
+  width: clamp(9rem, 24vw, 12.5rem);
+  aspect-ratio: 1;
+  margin-bottom: clamp(1.1rem, 3vw, 1.8rem);
+  color: var(--gold-soft);
+  filter: drop-shadow(0 0 26px rgba(212, 175, 55, 0.28));
+}
+
+.seal__emblem::before {
+  content: '';
+  position: absolute;
+  inset: 18%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(212, 175, 55, 0.24) 0%, rgba(212, 175, 55, 0) 70%);
+  filter: blur(16px);
+}
+
+.seal__emblem svg {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.seal__ring-rotate {
+  transform-origin: 120px 120px;
+}
+
+.seal__title {
+  margin-top: 0.55rem;
+  font-size: clamp(2rem, 7vw, 3.4rem);
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 30px rgba(212, 175, 55, 0.18);
+}
+
+.seal__lede {
+  max-width: 34rem;
+  margin-top: 0.9rem;
+  font-size: clamp(0.9rem, 2.4vw, 1rem);
+  line-height: 1.7;
+  color: var(--ivory-dim);
+}
+
+.seal-form {
+  width: min(27rem, 100%);
+  margin-top: clamp(1.6rem, 4.5vw, 2.4rem);
+}
+
+.seal-digits {
+  display: flex;
+  justify-content: center;
+  gap: clamp(0.3rem, 1.3vw, 0.65rem);
+}
+
+.seal-form__hint {
+  min-height: 1.4rem;
+  margin-top: 0.9rem;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--ivory-faint);
+  transition: color var(--dur-fast) ease;
+}
+
+.seal-form__hint.is-error {
+  color: #F0A28C;
+}
+
+.seal-form .btn {
+  margin-top: 1.1rem;
+}
+
+.seal__footnote {
+  margin-top: 1.6rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  color: var(--ivory-faint);
+}
+
+.seal__footnote strong {
+  color: var(--gold-soft);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+/* --------------------------------------------------------------------------
+   5. Vista del transcriptor
+   -------------------------------------------------------------------------- */
+.game-grid {
+  display: block;
+}
+
+.letter-column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+/* Barra fija del juego: permanece pegada bajo la barra superior al hacer scroll */
+.game-sticky {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: var(--z-gamebar);
+}
+
+.letter-toolbar {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(10rem, 16rem) auto;
+  grid-template-areas: "heading progress actions";
+  align-items: center;
+  gap: 0.75rem 1.1rem;
+  padding: 0.6rem 0.85rem 0.6rem 1.1rem;
+  border: 1px solid rgba(212, 175, 55, 0.24);
+  border-radius: var(--radius-lg);
+  background: rgba(11, 19, 43, 0.94);
+  box-shadow:
+    0 20px 38px -26px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(244, 241, 234, 0.05);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  backdrop-filter: blur(14px) saturate(1.15);
+}
+
+.letter-toolbar__heading {
+  grid-area: heading;
+  min-width: 0;
+}
+
+.letter-toolbar__heading .eyebrow {
+  font-size: 0.58rem;
+  letter-spacing: 0.18em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-title {
+  margin-top: 0.1rem;
+  font-size: clamp(1.25rem, 2.1vw, 1.6rem);
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.game-title:focus {
+  outline: none;
+}
+
+.letter-toolbar .progress {
+  grid-area: progress;
+  min-width: 0;
+}
+
+.letter-toolbar .progress__meta {
+  margin-bottom: 0.28rem;
+}
+
+.letter-toolbar .progress__track {
+  height: 0.42rem;
+}
+
+.letter-toolbar__actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.letter-toolbar__actions .btn {
+  min-height: 2.5rem;
+  padding: 0.62rem 0.95rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.07em;
+}
+
+.letter-toolbar .badge {
+  min-width: 1.45rem;
+  height: 1.45rem;
+  font-size: 0.7rem;
+}
+
+.btn--glossary {
+  gap: 0.45rem;
+  border-color: var(--line);
+  background: rgba(244, 241, 234, 0.045);
+  color: var(--ivory);
+}
+
+.btn--glossary:hover,
+.btn--glossary[aria-expanded="true"] {
+  border-color: var(--gold-soft);
+  background: rgba(212, 175, 55, 0.13);
+  color: var(--gold-pale);
+  box-shadow: 0 10px 26px -14px rgba(212, 175, 55, 0.55);
+}
+
+.btn--glossary .btn__book {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.btn--glossary .btn__chevron {
+  width: 0.68rem;
+  height: 0.68rem;
+  transition: transform var(--dur-fast) ease;
+}
+
+.btn--glossary[aria-expanded="true"] .btn__chevron {
+  transform: rotate(180deg);
+}
+
+/* Carta */
+.letter {
+  overflow: hidden;
+}
+
+.letter::before {
+  content: '';
+  position: absolute;
+  inset: 0.55rem;
+  border: 1px solid rgba(212, 175, 55, 0.14);
+  border-radius: calc(var(--radius-lg) - 0.55rem);
+  pointer-events: none;
+}
+
+.letter__head {
+  position: relative;
+  padding: 0.9rem clamp(1rem, 2.4vw, 1.6rem) 0.75rem;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.16);
+  background:
+    radial-gradient(85% 140% at 50% -30%, rgba(212, 175, 55, 0.14) 0%, rgba(212, 175, 55, 0) 70%);
+}
+
+.letter__title {
+  margin-top: 0.25rem;
+  font-size: clamp(1.35rem, 2.6vw, 1.8rem);
+  color: var(--ivory);
+}
+
+.letter__meta {
+  margin-top: 0.25rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ivory-faint);
+}
+
+.letter__body {
+  position: relative;
+  padding: 0.9rem clamp(1rem, 2.4vw, 1.6rem) 1.25rem;
+}
+
+.letter__inscription {
+  padding: clamp(1rem, 3vw, 1.7rem) 0;
+  text-align: center;
+  border-top: 1px solid rgba(212, 175, 55, 0.1);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.1);
+  background: linear-gradient(180deg, rgba(212, 175, 55, 0.04), rgba(212, 175, 55, 0));
+}
+
+.letter__tengwar {
+  font-family: var(--font-tengwar);
+  font-weight: 400;
+  font-size: clamp(1.5rem, 4.6vw, 2.3rem);
+  line-height: 2;
+  color: #F0E4C0;
+  letter-spacing: 0.02em;
+  word-spacing: 0.18em;
+  text-shadow: 0 0 22px rgba(212, 175, 55, 0.28);
+  overflow-wrap: anywhere;
+}
+
+.letter__tengwar + .letter__tengwar {
+  margin-top: 0.4rem;
+}
+
+.letter__translit {
+  margin-top: 1.15rem;
+  font-size: 0.92rem;
+  line-height: 1.7;
+  color: var(--ivory-dim);
+  font-style: italic;
+}
+
+.letter__label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-family: var(--font-body);
+  font-size: 0.64rem;
+  font-weight: 600;
+  font-style: normal;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+}
+
+.letter__divider {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0.75rem 0;
+  color: var(--gold);
+}
+
+.letter__divider::before,
+.letter__divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(212, 175, 55, 0), rgba(212, 175, 55, 0.35));
+}
+
+.letter__divider::after {
+  background: linear-gradient(90deg, rgba(212, 175, 55, 0.35), rgba(212, 175, 55, 0));
+}
+
+.letter__divider span {
+  width: 0.42rem;
+  height: 0.42rem;
+  flex: none;
+  border: 1px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0.42rem;
+}
+
+.letter__foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  flex-wrap: wrap;
+  padding: 0.75rem clamp(1rem, 2.4vw, 1.6rem) 0.85rem;
+  border-top: 1px solid rgba(212, 175, 55, 0.12);
+  background: rgba(11, 19, 43, 0.28);
+}
+
+.letter__foot-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  text-align: right;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.legend__title {
+  margin-right: 0.2rem;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ivory-faint);
+}
+
+.legend .word {
+  padding: 0.18em 0.5em;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: default;
+}
+
+.legend__sep {
+  width: 1px;
+  height: 1rem;
+  margin-inline: 0.2rem;
+  background: rgba(212, 175, 55, 0.28);
+}
+
+.legend__punct {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  font-size: 0.7rem;
+  color: var(--ivory-dim);
+}
+
+.legend__punct .tengwar-punct {
+  margin-left: 0;
+  font-size: 1.5rem;
+}
+
+.letter__hint {
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--ivory-faint);
+}
+
+.letter__hint--action {
+  color: var(--gold-soft);
+}
+
+/* --------------------------------------------------------------------------
+   6. Glosario desplegable (se abre sobre la carta desde la barra fija)
+   -------------------------------------------------------------------------- */
+.dictionary {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  left: 0;
+  right: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 23rem);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "head search"
+    "table table"
+    "empty empty";
+  gap: 0.6rem 1rem;
+  max-height: min(calc(100dvh - var(--topbar-h) - 8.5rem), 35rem);
+  padding: 0.95rem 1.05rem 1rem;
+  overflow: hidden;
+  border-color: var(--line-strong);
+  background-color: rgba(17, 25, 48, 0.985);
+  box-shadow:
+    0 34px 70px -24px rgba(0, 0, 0, 0.95),
+    0 0 70px -40px rgba(212, 175, 55, 0.5);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-0.45rem) scale(0.995);
+  transform-origin: 50% 0;
+  transition:
+    opacity var(--dur-base) ease,
+    transform var(--dur-base) var(--ease-out),
+    visibility var(--dur-base);
+}
+
+body.is-sheet-open .dictionary {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+}
+
+.dictionary__head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+}
+
+.dictionary__head .eyebrow {
+  font-size: 0.58rem;
+  letter-spacing: 0.18em;
+}
+
+.dictionary__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: none;
+}
+
+.dictionary__close {
+  display: inline-grid;
+}
+
+.dictionary .search {
+  grid-area: search;
+  align-self: center;
+  margin: 0;
+}
+
+.dictionary__empty {
+  grid-area: empty;
+}
+
+/* --------------------------------------------------------------------------
+   7. Fondo del glosario desplegable
+   -------------------------------------------------------------------------- */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-glossary-backdrop);
+  background: rgba(4, 8, 20, 0.56);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-base) ease;
+}
+
+body.is-sheet-open .sheet-backdrop {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* --------------------------------------------------------------------------
+   8. Pie
+   -------------------------------------------------------------------------- */
+.site-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  width: 100%;
+  max-width: var(--content-max);
+  margin-inline: auto;
+  padding: 1.4rem var(--gutter) calc(2rem + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(212, 175, 55, 0.12);
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--ivory-faint);
+}
+
+.site-footer__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.65rem 1.1rem;
+}
+
+.site-footer__right {
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(230, 194, 122, 0.55);
+}
+
+/* Botón discreto para borrar el progreso (siempre pide confirmación) */
+.footer-reset {
+  position: relative;
+  padding: 0.2rem 0.1rem;
+  border: 0;
+  background: none;
+  color: var(--ivory-faint);
+  font: inherit;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  text-decoration: underline;
+  text-decoration-color: rgba(230, 194, 122, 0.28);
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+  transition: color var(--dur-fast) ease, text-decoration-color var(--dur-fast) ease;
+}
+
+.footer-reset:hover,
+.footer-reset:focus-visible {
+  color: var(--gold-soft);
+  text-decoration-color: currentColor;
+}
+
+.footer-reset:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.footer-reset:active {
+  color: var(--gold-pale);
+}
+
+/* ==========================================================================
+   9. RESPONSIVE
+   ========================================================================== */
+
+/* Portátil y tablet: barra compacta y glosario a una columna */
+@media (max-width: 980px) {
+  .letter-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "heading actions"
+      "progress progress";
+    gap: 0.45rem 0.6rem;
+    padding: 0.55rem 0.7rem 0.6rem 0.9rem;
+    border-radius: var(--radius-md);
+  }
+
+  .letter-toolbar__heading .eyebrow {
+    display: none;
+  }
+
+  .game-title {
+    margin-top: 0;
+    font-size: 1.2rem;
+  }
+
+  .letter-toolbar .progress__meta {
+    margin-bottom: 0.2rem;
+  }
+
+  .letter-toolbar .progress__track {
+    height: 0.34rem;
+  }
+
+  .letter-toolbar__actions .btn {
+    min-height: 2.35rem;
+    padding: 0.55rem 0.8rem;
+    font-size: 0.68rem;
+  }
+
+  .dictionary {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "head"
+      "search"
+      "table"
+      "empty";
+    gap: 0.55rem;
+    max-height: min(calc(100dvh - var(--topbar-h) - 9rem), 35rem);
+    padding: 0.85rem 0.85rem 0.9rem;
+  }
+
+  .dictionary .dict-table tbody {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* 16 px evita el zoom automático de iOS/Android al enfocar el buscador */
+  .search input {
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 820px) {
+  .dictionary .dict-table tbody {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .dictionary .dict-table tbody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Móvil
+   -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  :root {
+    --topbar-h: 60px;
+    --gutter: 1rem;
+  }
+
+  .brand__sigil {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .brand__title {
+    font-size: 0.85rem;
+    letter-spacing: 0.22em;
+  }
+
+  .brand__subtitle {
+    font-size: 0.56rem;
+    letter-spacing: 0.1em;
+  }
+
+  .topbar__actions {
+    gap: 0.35rem;
+  }
+
+  .icon-btn {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .view--seal.is-active {
+    min-height: calc(100dvh - var(--topbar-h) - 8rem);
+  }
+
+  .seal__title {
+    font-size: clamp(1.9rem, 9vw, 2.5rem);
+  }
+
+  .seal__lede {
+    font-size: 0.9rem;
+  }
+
+  .seal__footnote {
+    max-width: 18rem;
+    line-height: 1.6;
+  }
+
+  .letter__head {
+    padding: 0.75rem 0.85rem 0.65rem;
+  }
+
+  .letter__title {
+    font-size: 1.28rem;
+  }
+
+  .letter__body {
+    padding: 0.8rem 0.7rem 1rem;
+  }
+
+  .letter__instructions {
+    font-size: 0.82rem;
+    line-height: 1.55;
+  }
+
+  .letter__divider {
+    margin: 0.6rem 0;
+  }
+
+  .letter__foot {
+    padding: 0.65rem 0.8rem 0.8rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .letter__foot-info {
+    text-align: left;
+  }
+
+  .letter__hint {
+    font-size: 0.68rem;
+  }
+
+  .letter__tengwar {
+    font-size: clamp(1.35rem, 7vw, 1.9rem);
+    line-height: 1.9;
+  }
+
+  .letter__translit {
+    font-size: 0.86rem;
+  }
+
+  .word {
+    font-size: 0.9rem;
+  }
+
+  /* En móvil la barra fija se queda con los controles: Glosario, Palantír y progreso */
+  .letter-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "actions"
+      "progress";
+    gap: 0.4rem;
+    padding: 0.45rem 0.55rem 0.5rem;
+  }
+
+  .letter-toolbar__heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .letter-toolbar__actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+
+  .letter-toolbar__actions .btn {
+    width: 100%;
+    gap: 0.38rem;
+    min-height: 2.35rem;
+    padding: 0.5rem 0.6rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.05em;
+  }
+
+  .btn--glossary .btn__chevron {
+    display: none;
+  }
+
+  .btn--oracle {
+    padding-right: 0.5rem;
+  }
+
+  .oracle-btn__long {
+    display: none;
+  }
+
+  .letter-toolbar .badge {
+    min-width: 1.35rem;
+    height: 1.35rem;
+    font-size: 0.66rem;
+  }
+
+  .dictionary {
+    max-height: calc(100dvh - var(--topbar-h) - 8.75rem);
+    padding: 0.75rem 0.7rem 0.8rem;
+    border-radius: var(--radius-md);
+  }
+
+  .dictionary__title {
+    font-size: 1.08rem;
+  }
+
+  .dictionary .search {
+    padding: 0.55rem 0.75rem;
+  }
+
+  .dictionary .dict-table tbody {
+    row-gap: 0.1rem;
+  }
+
+  .dictionary .dict-row {
+    grid-template-columns: 2.1rem minmax(0, 1fr) auto;
+    padding: 0.2rem 0.25rem;
+  }
+
+  .dictionary .tengwar-glyph {
+    font-size: 1.25rem;
+  }
+
+  .dictionary .dict-name {
+    font-size: 0.76rem;
+  }
+
+  .modal {
+    width: calc(100vw - 1.5rem);
+    max-height: 90dvh;
+    padding: 1.4rem 1.15rem;
+    border-radius: var(--radius-lg);
+  }
+
+  .victory__stats {
+    gap: 0.45rem;
+  }
+
+  .victory__stats > div {
+    padding: 0.7rem 0.3rem;
+  }
+
+  .modal__actions {
+    flex-direction: column-reverse;
+  }
+
+  .modal__actions .btn {
+    width: 100%;
+  }
+
+  .toast {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 1.25rem);
+    font-size: 0.8rem;
+  }
+
+  .site-footer {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .site-footer__meta {
+    justify-content: center;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .site-footer__right {
+    display: none;
+  }
+}
+
+/* Pantallas muy estrechas */
+@media (max-width: 360px) {
+  .brand__subtitle {
+    display: none;
+  }
+
+  .seal-digits {
+    gap: 0.28rem;
+  }
+
+  .seal-digit {
+    width: 2.55rem;
+    height: 3.3rem;
+  }
+
+  .game-title {
+    font-size: 1rem;
+  }
+
+  .letter-toolbar {
+    padding-inline: 0.5rem;
+  }
+
+  .letter-toolbar__actions .btn {
+    padding-inline: 0.48rem;
+    font-size: 0.6rem;
+  }
+
+  .legend .word {
+    font-size: 0.64rem;
+  }
+}
+
+/* Pantallas bajas en horizontal (móvil apaisado) */
+@media (orientation: landscape) and (max-height: 520px) {
+  .view--seal.is-active {
+    min-height: auto;
+    padding-block: 1rem;
+  }
+
+  .seal__emblem {
+    width: 7rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .seal__lede {
+    display: none;
+  }
+
+  .seal__footnote {
+    margin-top: 1rem;
+  }
+
+  .letter__tengwar {
+    font-size: 1.4rem;
+    line-height: 1.7;
+  }
+}
+
+/* ==========================================================================
+   10. Transcriptor dinámico: tarjetas de palabra, Tengwar y casillas
+   ========================================================================== */
+.letter__instructions {
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: var(--ivory-dim);
+}
+
+.letter__instructions .letter__label {
+  margin-bottom: 0.25rem;
+}
+
+.letter__body > .letter__instructions + .letter__divider {
+  margin-top: 0.75rem;
+}
+
+/* Tarjetas compactas en flujo horizontal: muchas palabras por fila */
+.word-card {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.3rem;
+  min-width: 3.1rem;
+  max-width: 100%;
+  padding: 0.4rem 0.45rem 0.35rem;
+  border: 1px solid rgba(230, 194, 122, 0.22);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(180deg, rgba(244, 241, 234, 0.055), rgba(244, 241, 234, 0.02));
+  box-shadow: inset 0 1px 0 rgba(244, 241, 234, 0.05);
+  transition:
+    background-color var(--dur-base) ease,
+    border-color var(--dur-base) ease,
+    box-shadow var(--dur-base) ease,
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.word-card--physical {
+  min-width: 9rem;
+  padding-inline: 0.65rem;
+}
+
+.word-card__inscription {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 2.05rem;
+}
+
+.tengwar-word {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-tengwar);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0;
+  color: #F0E4C0;
+  text-shadow: 0 0 18px rgba(212, 175, 55, 0.28);
+  white-space: nowrap;
+}
+
+.tengwar-cluster {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+
+.tengwar-cluster > span {
+  grid-area: 1 / 1;
+  display: block;
+  line-height: 1;
+}
+
+.tengwar-tehta-svg {
+  position: absolute;
+  z-index: 2;
+  top: -0.22em;
+  left: 50%;
+  display: block;
+  overflow: visible;
+  color: currentColor;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Sa-rince ending es un apéndice de la consonante anterior, no un tengwa
+   independiente ni una Silme superpuesta. El pequeño solapamiento une ambos. */
+.tengwar-cluster--terminal-s {
+  margin-left: -0.12em;
+  margin-right: 0.02em;
+}
+
+/* Puntuación Tengwar: la coma es un punto dorado a media altura y el punto
+   final son dos puntos apilados. Se añade sola al final de la palabra, no se
+   transcribe y destaca sobre la tinta marfil para guiar la lectura. */
+.tengwar-punct {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.075em;
+  margin-left: 0.22em;
+  color: #FFD97D;
+  line-height: 1;
+}
+
+.tengwar-punct__dot {
+  display: block;
+  width: 0.25em;
+  height: 0.25em;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow:
+    0 0 0.16em rgba(255, 217, 125, 0.8),
+    0 0 0.05em rgba(255, 255, 255, 0.45);
+}
+
+.word-card__physical {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.6rem;
+  border: 1px dashed rgba(230, 194, 122, 0.4);
+  border-radius: var(--radius-sm);
+  background: rgba(244, 241, 234, 0.035);
+  color: var(--ivory-dim);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.word-card__physical svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: none;
+  color: var(--gold-soft);
+}
+
+.letter-boxes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.16rem;
+  max-width: 100%;
+}
+
+.letter-box {
+  width: 1.32rem;
+  height: 1.85rem;
+  padding: 0;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ivory);
+  text-transform: lowercase;
+  background: rgba(11, 19, 43, 0.72);
+  border: 1px solid rgba(230, 194, 122, 0.24);
+  border-radius: 7px;
+  caret-color: var(--gold-soft);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.35);
+  transition:
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur-base) ease,
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.letter-box:hover:not(:disabled) {
+  border-color: rgba(230, 194, 122, 0.5);
+}
+
+.letter-box:focus {
+  outline: none;
+  border-color: var(--gold);
+  background: rgba(28, 37, 65, 0.95);
+  color: var(--gold-pale);
+  box-shadow:
+    0 0 0 3px rgba(212, 175, 55, 0.16),
+    0 0 20px -8px rgba(212, 175, 55, 0.65),
+    inset 0 2px 8px rgba(0, 0, 0, 0.3);
+  transform: translateY(-1px);
+}
+
+.letter-box.is-filled {
+  border-color: rgba(230, 194, 122, 0.46);
+  color: var(--gold-pale);
+}
+
+.letter-box:disabled {
+  cursor: default;
+  opacity: 1;
+  -webkit-text-fill-color: currentColor;
+}
+
+.word-card__status {
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--ivory-faint);
+}
+
+.word-card__status:empty {
+  display: none;
+}
+
+.word-card__status[data-tone="success"] {
+  color: #BFE8CF;
+}
+
+.word-card__status[data-tone="error"] {
+  color: #FFC2B2;
+}
+
+.word-card.is-unconfigured {
+  opacity: 0.7;
+}
+
+/* Acierto: verde y oro */
+.word-card.is-correct {
+  border-color: var(--correct-border);
+  background: linear-gradient(180deg, rgba(46, 111, 64, 0.38), rgba(46, 111, 64, 0.16));
+  box-shadow: 0 0 28px -10px var(--correct-glow), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.word-card.is-correct .tengwar-word {
+  color: var(--gold-pale);
+  text-shadow: 0 0 18px rgba(243, 226, 179, 0.45);
+}
+
+.word-card.is-correct .letter-box {
+  border-color: var(--correct-border);
+  background: rgba(46, 111, 64, 0.32);
+  color: var(--gold-pale);
+  -webkit-text-fill-color: var(--gold-pale);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.word-card.is-correct .word-card__physical {
+  border-color: var(--correct-border);
+  color: var(--correct-text);
+}
+
+/* Error: rojo, sin borrar letras */
+.word-card.is-wrong {
+  border-color: var(--wrong-border);
+  background: linear-gradient(180deg, rgba(107, 39, 55, 0.5), rgba(107, 39, 55, 0.22));
+  box-shadow: 0 0 26px -10px var(--wrong-glow), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.word-card.is-wrong .letter-box {
+  border-color: var(--wrong-border);
+  background: rgba(107, 39, 55, 0.42);
+  color: var(--wrong-text);
+}
+
+.word-card.is-wrong .letter-box:focus {
+  border-color: #F0A28C;
+  box-shadow:
+    0 0 0 3px rgba(224, 122, 95, 0.2),
+    0 0 20px -8px rgba(224, 122, 95, 0.6),
+    inset 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* ==========================================================================
+   11. Glosario · tabla Tengwar → Español en columnas
+   ========================================================================== */
+.dict-table-wrap {
+  grid-area: table;
+  min-height: 0;
+  margin: 0 -0.2rem;
+  padding: 0 0.2rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 175, 55, 0.32) transparent;
+}
+
+.dict-table-wrap::-webkit-scrollbar {
+  width: 6px;
+}
+
+.dict-table-wrap::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 55, 0.3);
+  border-radius: 999px;
+}
+
+.dict-table,
+.dict-table tbody {
+  display: block;
+  width: 100%;
+}
+
+.dict-table thead {
+  display: none;
+}
+
+.dict-table tbody {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 0.7rem;
+  row-gap: 0.05rem;
+}
+
+.dict-row {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.18rem 0.28rem;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.08);
+  border-radius: 6px;
+  transition: background-color var(--dur-fast) ease;
+}
+
+.dict-row[hidden] {
+  display: none !important;
+}
+
+.dict-row:hover {
+  background: rgba(244, 241, 234, 0.05);
+}
+
+.dict-cell {
+  min-width: 0;
+  padding: 0.26rem 0;
+  vertical-align: middle;
+}
+
+.dict-cell--glyph {
+  text-align: center;
+}
+
+.dict-cell--meaning {
+  text-align: right;
+}
+
+.tengwar-glyph {
+  display: inline-block;
+  font-family: var(--font-tengwar);
+  font-size: 1.32rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: #F0E4C0;
+  text-shadow: 0 0 12px rgba(212, 175, 55, 0.25);
+}
+
+.dict-name {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+  color: var(--gold-soft);
+}
+
+.dict-meaning {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.65rem;
+  padding: 0.06rem 0.4rem;
+  border: 1px solid rgba(230, 194, 122, 0.28);
+  border-radius: var(--radius-pill);
+  background: rgba(212, 175, 55, 0.1);
+  color: var(--gold-pale);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* ==========================================================================
+   12. Modal del Palantír (elegir palabra + trivia)
+   ========================================================================== */
+.modal--oracle {
+  width: min(36rem, calc(100vw - 2rem));
+}
+
+.modal--result {
+  width: min(30rem, calc(100vw - 2rem));
+}
+
+.modal--result .modal__lede {
+  margin-top: 0.85rem;
+  color: var(--ivory);
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+.modal--confirm {
+  width: min(30rem, calc(100vw - 2rem));
+}
+
+.modal--help {
+  width: min(34rem, calc(100vw - 2rem));
+}
+
+.modal--tutorial {
+  width: min(48rem, calc(100vw - 2rem));
+}
+
+.tutorial-rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin-top: 1.15rem;
+}
+
+.tutorial-rule {
+  min-width: 0;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: rgba(244, 241, 234, 0.035);
+}
+
+.tutorial-rule h3 {
+  margin: 0;
+  color: var(--gold-soft);
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.tutorial-rule p {
+  margin-top: 0.4rem;
+  color: var(--ivory-dim);
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.tutorial-vowels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin-top: 0.65rem;
+}
+
+.tutorial-vowel {
+  display: grid;
+  justify-items: center;
+  min-width: 2rem;
+  color: var(--gold-pale);
+}
+
+.tutorial-vowel .tengwar {
+  font-size: 1.9rem;
+  line-height: 1.25;
+}
+
+.tutorial-vowel small,
+.tutorial-s-example small {
+  color: var(--ivory-faint);
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tutorial-s-example {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  color: var(--gold-soft);
+}
+
+.tutorial-s-example .tengwar {
+  font-size: 2.15rem;
+  line-height: 1.2;
+}
+
+.tutorial-s-example small {
+  margin-left: 0.2rem;
+}
+
+.tutorial-punct {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 0.6rem;
+}
+
+.tutorial-punct__item {
+  display: grid;
+  justify-items: center;
+  gap: 0.1rem;
+  min-width: 3.2rem;
+  padding: 0.3rem 0.6rem 0.25rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: rgba(11, 19, 43, 0.25);
+}
+
+.tutorial-punct__marks {
+  min-height: 1.35rem;
+  font-size: 1.9rem;
+}
+
+.tutorial-punct__marks .tengwar-punct {
+  margin-left: 0;
+}
+
+.tutorial-punct small {
+  color: var(--ivory-faint);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tutorial-note {
+  margin-top: 0.8rem;
+  color: var(--ivory-faint);
+  font-size: 0.74rem;
+  line-height: 1.5;
+}
+
+.modal--confirm .modal__lede {
+  margin-bottom: 0.3rem;
+}
+
+.oracle-words {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+
+.oracle-word {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(244, 241, 234, 0.035);
+  color: var(--ivory);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease,
+    box-shadow var(--dur-base) ease,
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.oracle-word:hover {
+  border-color: var(--gold-soft);
+  background: rgba(212, 175, 55, 0.09);
+  transform: translateY(-1px);
+}
+
+.oracle-word__num {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--gold-soft);
+}
+
+.oracle-word__meta {
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--ivory-faint);
+}
+
+.oracle-chosen {
+  display: inline-block;
+  margin-top: 1rem;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: rgba(212, 175, 55, 0.08);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+}
+
+.oracle-question {
+  margin-top: 0.9rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.02rem, 3vw, 1.2rem);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ivory);
+}
+
+.trivia-option__text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ==========================================================================
+   13. Pantalla final · estado COMPLETED
+   ========================================================================== */
+.view--completed.is-active {
+  display: grid;
+  place-items: center;
+  min-height: calc(100vh - var(--topbar-h) - 10rem);
+  min-height: calc(100dvh - var(--topbar-h) - 10rem);
+}
+
+.completed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(44rem, 100%);
+  padding: clamp(1.8rem, 5vw, 3.2rem) clamp(1.25rem, 4vw, 3rem);
+  text-align: center;
+  background-color: var(--surface);
+  background-image: linear-gradient(180deg, rgba(244, 241, 234, 0.045) 0%, rgba(244, 241, 234, 0) 38%);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-panel), 0 0 90px -40px rgba(212, 175, 55, 0.5);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  backdrop-filter: blur(14px) saturate(1.1);
+}
+
+.completed__seal {
+  width: 6.5rem;
+  height: 6.5rem;
+  margin-bottom: 1rem;
+  color: var(--gold-soft);
+  filter: drop-shadow(0 0 20px rgba(212, 175, 55, 0.45));
+}
+
+.completed__seal svg {
+  width: 100%;
+  height: 100%;
+}
+
+.completed__title {
+  margin-top: 0.55rem;
+  font-size: clamp(2rem, 5.4vw, 3rem);
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 30px rgba(212, 175, 55, 0.18);
+}
+
+.completed__title:focus {
+  outline: none;
+}
+
+.completed__lede {
+  max-width: 34rem;
+  margin-top: 0.9rem;
+  font-size: 0.94rem;
+  line-height: 1.7;
+  color: var(--ivory-dim);
+}
+
+.completed__message {
+  width: 100%;
+  margin: 1.6rem 0 0;
+  padding: clamp(1.1rem, 3vw, 1.7rem) clamp(1rem, 3vw, 2rem);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(90deg, rgba(212, 175, 55, 0), rgba(212, 175, 55, 0.09) 20%, rgba(212, 175, 55, 0.09) 80%, rgba(212, 175, 55, 0));
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 4.2vw, 2.15rem);
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0.025em;
+  color: var(--gold-pale);
+  text-wrap: balance;
+  text-shadow: 0 0 26px rgba(212, 175, 55, 0.28);
+}
+
+.completed__stats {
+  width: 100%;
+  max-width: 30rem;
+  margin-top: 1.6rem;
+}
+
+.completed__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1.7rem;
+}
+
+@media (max-width: 640px) {
+  .words {
+    gap: 0.36rem;
+  }
+
+  .tutorial-rules {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .word-card {
+    gap: 0.26rem;
+    min-width: 2.9rem;
+    padding: 0.36rem 0.4rem 0.32rem;
+  }
+
+  .word-card--physical {
+    min-width: 0;
+  }
+
+  .word-card__inscription {
+    min-height: 1.85rem;
+  }
+
+  .tengwar-word {
+    font-size: 1.55rem;
+  }
+
+  .letter-boxes {
+    gap: 0.14rem;
+  }
+
+  .letter-box {
+    width: 1.3rem;
+    height: 1.8rem;
+  }
+
+  .completed {
+    padding: 1.6rem 1.1rem 1.5rem;
+    border-radius: var(--radius-lg);
+  }
+
+  .completed__actions {
+    flex-direction: column-reverse;
+    width: 100%;
+  }
+
+  .completed__actions .btn {
+    width: 100%;
+  }
+
+  .oracle-words {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Impresión (por si se quiere guardar la carta)
+   -------------------------------------------------------------------------- */
+@media print {
+  .topbar,
+  .ambient,
+  .letter-toolbar__actions,
+  .sheet-backdrop,
+  .site-footer,
+  .toast,
+  .dictionary,
+  .modal {
+    display: none !important;
+  }
+
+  .game-sticky {
+    position: static;
+  }
+
+  .letter-toolbar {
+    border-color: #D4AF37;
+    background: #FFFDF7;
+    box-shadow: none;
+    color: #1A1405;
+  }
+
+  body {
+    background: #FFFFFF;
+    color: #1A1405;
+  }
+
+  .app {
+    max-width: none;
+    padding: 0;
+  }
+
+  .letter {
+    border: 1px solid #D4AF37;
+    background: #FFFDF7;
+    box-shadow: none;
+    color: #1A1405;
+  }
+
+  .letter__title,
+  .letter__translit,
+  .letter__tengwar {
+    color: #1A1405;
+    text-shadow: none;
+  }
+}

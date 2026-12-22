@@ -1,0 +1,32 @@
+/* ==========================================================================
+   settings.js — Ajustes rápidos del minijuego
+   Edita estos valores para probar la economía de pistas sin tocar app.js.
+   ========================================================================== */
+(function (global) {
+  'use strict';
+
+  global.TC = global.TC || {};
+  global.TC.SETTINGS = {
+    palantir: {
+      startingCharges: 3,
+      maxCharges: 5,
+      costPerReveal: 1,
+      rechargeByCorrectWords: {
+        enabled: true,
+        every: 3,
+        amount: 1
+      },
+      rechargeByTime: {
+        enabled: true,
+        intervalSeconds: 60,
+        amount: 1
+      },
+      repeatQuestionsAfterAllUsed: true
+    },
+    ui: {
+      transitionMs: 240,
+      toastMs: 3200,
+      shakeMs: 480
+    }
+  };
+})(window);

@@ -139,6 +139,24 @@ function normalizeAnswer(value) {
   return String(value == null ? '' : value).trim().toLocaleLowerCase('es');
 }
 
+/** Quita las tildes (á, é, í, ó, ú, ü) pero conserva la ñ. */
+function stripTildes(value) {
+  return String(value == null ? '' : value)
+    .normalize('NFD')
+    .replace(/[\u0301\u0308]/g, '')
+    .normalize('NFC');
+}
+
+function normalizeTyped(value) {
+  return stripTildes(value).trim().toLocaleLowerCase('es');
+}
+
+/** ¿Lo escrito coincide con la palabra aunque se omitan o añadan tildes? */
+function wordAccepts(word, text) {
+  if (!word || word.answer == null) return false;
+  return normalizeTyped(text) === normalizeTyped(word.answer);
+}
+
 /** Índices de todas las tarjetas cuya palabra coincide con la indicada. */
 function equivalentWordIndexes(index) {
   const target = models[index];
@@ -528,13 +546,15 @@ async function validateWord(index, text) {
 
       if (epoch !== gameEpoch || isSolved(index) || currentScreen !== PLAYING) break;
 
-      let valid = false;
-      try {
-        valid = await verifyHash(current, word.hash, CONFIG.game.salt);
-      } catch (error) {
-        console.error(error);
-        ui.toast('No se pudo verificar la palabra en este navegador.', { tone: 'warn' });
-        break;
+      let valid = wordAccepts(word, current);
+      if (!valid && !word.answer && word.hash) {
+        try {
+          valid = await verifyHash(normalizeTyped(current), word.hash, CONFIG.game.salt);
+        } catch (error) {
+          console.error(error);
+          ui.toast('No se pudo verificar la palabra en este navegador.', { tone: 'warn' });
+          break;
+        }
       }
 
       if (epoch !== gameEpoch || isSolved(index) || currentScreen !== PLAYING) break;
@@ -1586,7 +1606,7 @@ function showContextHelp() {
       ? 'No tienes pistas disponibles. Recupera una con ' + rechargeMethods.join(', o ') + '.'
       : 'No tienes pistas disponibles y las recargas están desactivadas en settings.js.');
   present('Continúa descifrando', 'Llevas ' + solvedCount() + ' de ' + totalWords() + ' palabras resueltas.', [
-    'Escribe en español la lectura de cada palabra Tengwar, una letra por casilla; las casillas se validan al completarse y las palabras repetidas se descifran a la vez.',
+    'Escribe en español la lectura de cada palabra Tengwar, una letra por casilla; las casillas se validan al completarse, las tildes son opcionales y las palabras repetidas se descifran a la vez.',
     'Abre el glosario con su icono en la cabecera si necesitas buscar un signo; el botón del Palantir está siempre visible arriba.',
     palantirStep
   ]);
@@ -1698,13 +1718,15 @@ async function restore() {
     if (!word || !word.answer || !word.hash) continue;
 
     const written = state.solvedWords[key];
-    let valid = false;
-    try {
-      valid = await verifyHash(written, word.hash, CONFIG.game.salt);
-    } catch (error) {
-      console.error(error);
-      verifyFailed = true;
-      break;
+    let valid = wordAccepts(word, written);
+    if (!valid) {
+      try {
+        valid = await verifyHash(written, word.hash, CONFIG.game.salt);
+      } catch (error) {
+        console.error(error);
+        verifyFailed = true;
+        break;
+      }
     }
     if (!valid) continue;
 
@@ -1783,5 +1805,7 @@ window.TC.app = {
   get models() { return models.slice(); },
   get streak() { return streak; },
   get triviaQuestions() { return triviaQuestions.slice(); },
-  get rechargeQuestions() { return rechargeQuestions.slice(); }
+  get rechargeQuestions() { return rechargeQuestions.slice(); },
+  stripTildes: stripTildes,
+  wordAccepts: wordAccepts
 };

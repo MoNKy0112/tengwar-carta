@@ -14,9 +14,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="css/theme.css" />
-  <link rel="stylesheet" href="css/layout.css" />
-  <link rel="stylesheet" href="css/animations.css" />
+  <link rel="stylesheet" href="css/theme.css?v=20261223a" />
+  <link rel="stylesheet" href="css/layout.css?v=20261223a" />
+  <link rel="stylesheet" href="css/animations.css?v=20261223a" />
 </head>
 <body data-view="locked">
 
@@ -69,26 +69,24 @@
       </div>
 
       <nav class="topbar__actions" aria-label="Acciones del juego">
-        <div class="topbar__game" aria-label="Controles de descifrado">
-          <div class="progress progress--header" id="progress" role="progressbar" aria-label="Progreso de descifrado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-            <span class="progress__value" id="progress-value" aria-hidden="true">0</span>
-          </div>
-          <button class="icon-btn topbar__glossary" id="dict-fab" type="button" aria-controls="dictionary" aria-expanded="false" aria-label="Abrir glosario" title="Glosario">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-              <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21V5.5z" />
-              <path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20" />
-              <path d="M8.5 7.5h7M8.5 11h4.5" />
-            </svg>
-          </button>
-          <button class="btn btn--oracle btn--header" id="oracle-btn" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-              <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
-            <span class="oracle-btn__label">Palantir</span>
-            <span class="badge" id="oracle-count" aria-label="Pistas restantes">3</span>
-          </button>
+        <div class="progress progress--header game-control" id="progress" role="progressbar" aria-label="Progreso de descifrado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span class="progress__value" id="progress-value" aria-hidden="true">0</span>
         </div>
+        <button class="icon-btn topbar__glossary game-control" id="dict-fab" type="button" aria-controls="dictionary" aria-expanded="false" aria-label="Abrir glosario" title="Glosario">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21V5.5z" />
+            <path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20" />
+            <path d="M8.5 7.5h7M8.5 11h4.5" />
+          </svg>
+        </button>
+        <button class="btn btn--oracle btn--header game-control" id="oracle-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <span class="oracle-btn__label">Palantir</span>
+          <span class="badge" id="oracle-count" aria-label="Pistas restantes">3</span>
+        </button>
         <button class="icon-btn" id="btn-help" type="button" aria-label="Cómo jugar" title="Cómo jugar">?</button>
         <button class="icon-btn" id="btn-restart" type="button" aria-label="Reiniciar partida" title="Reiniciar partida">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -149,9 +147,7 @@
           </button>
         </form>
 
-        <p class="seal__footnote">
-          Código de demostración: <strong>281911</strong> · cámbialo en <code>js/config.js</code>
-        </p>
+        
       </div>
     </section>
 
@@ -214,8 +210,9 @@
                 <span class="letter__label">Cómo transcribir</span>
                 Observa cada palabra en Tengwar y escribe su lectura en español, una letra por casilla.
                 Las palabras con el ojo se consultan en tu carta física. Si una palabra aparece varias veces,
-                al acertarla se descifran todas sus apariciones. La coma es un punto dorado a media
-                altura (·) y el punto final son dos puntos apilados (:); ya están marcados y no se escriben.
+                al acertarla se descifran todas sus apariciones. Puedes escribir con o sin tildes: «mas» vale por «más».
+                La coma es un punto dorado a media altura (·) y el punto final son dos puntos apilados (:);
+                ya están marcados y no se escriben.
               </p>
 
               <div class="letter__divider" aria-hidden="true"><span></span></div>
@@ -407,7 +404,7 @@
 
       <section class="tutorial-rule" aria-labelledby="tutorial-groups-title">
         <h3 id="tutorial-groups-title">Grupos y lectura</h3>
-        <p>El glosario reúne combinaciones como «ch», «ll», «rr», «qu» y «gu». Escribe una letra por casilla; la palabra se comprueba al completarla. Si una palabra aparece varias veces en la carta, al descifrarla se completan todas sus apariciones. Las palabras con el ojo se consultan en la carta física.</p>
+        <p>El glosario reúne combinaciones como «ch», «ll», «rr», «qu» y «gu». Escribe una letra por casilla; la palabra se comprueba al completarla y no importa si escribes con o sin tildes. Si una palabra aparece varias veces en la carta, al descifrarla se completan todas sus apariciones. Las palabras con el ojo se consultan en la carta física; el mensaje final se muestra con las tildes correctas.</p>
       </section>
     </div>
 
@@ -461,13 +458,13 @@
   </noscript>
 
   <!-- Configuración editable y datos clásicos que expone window.TC -->
-  <script src="js/config.js"></script>
-  <script src="js/letter.js"></script>
-  <script src="js/settings.js"></script>
-  <script src="js/questions.js"></script>
-  <script src="js/questions-recharge.js"></script>
-  <script src="js/ui.js"></script>
+  <script src="js/config.js?v=20261223a"></script>
+  <script src="js/letter.js?v=20261223a"></script>
+  <script src="js/settings.js?v=20261223a"></script>
+  <script src="js/questions.js?v=20261223a"></script>
+  <script src="js/questions-recharge.js?v=20261223a"></script>
+  <script src="js/ui.js?v=20261223a"></script>
   <!-- Módulos ES: app importa crypto.js y storage.js -->
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=20261223a"></script>
 </body>
 </html>

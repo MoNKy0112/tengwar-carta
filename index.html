@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0B132B" />
-  <meta name="description" content="Minijuego estático de descifrado: descifra una carta en Tengwar y abre la Puerta Oeste." />
-  <title>La Carta de Tengwar · Minijuego de descifrado</title>
+  <meta name="description" content="Minijuego estático de descifrado: descifra una carta en Tengwar." />
+  <title>Tengwar · Minijuego de descifrado</title>
 
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B132B'/%3E%3Cpath d='M16 5c1.2 7 2.8 8.6 9.8 9.8C18.8 16 17.2 17.6 16 24.6 14.8 17.6 13.2 16 6.2 14.8 13.2 13.6 14.8 12 16 5z' fill='%23E6C27A'/%3E%3C/svg%3E" />
 
@@ -65,11 +65,30 @@
         </svg>
         <div class="brand__text">
           <span class="brand__title">Tengwar</span>
-          <span class="brand__subtitle" id="brand-subtitle">La carta de la Puerta Oeste</span>
         </div>
       </div>
 
       <nav class="topbar__actions" aria-label="Acciones del juego">
+        <div class="topbar__game" aria-label="Controles de descifrado">
+          <div class="progress progress--header" id="progress" role="progressbar" aria-label="Progreso de descifrado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span class="progress__value" id="progress-value" aria-hidden="true">0</span>
+          </div>
+          <button class="icon-btn topbar__glossary" id="dict-fab" type="button" aria-controls="dictionary" aria-expanded="false" aria-label="Abrir glosario" title="Glosario">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21V5.5z" />
+              <path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20" />
+              <path d="M8.5 7.5h7M8.5 11h4.5" />
+            </svg>
+          </button>
+          <button class="btn btn--oracle btn--header" id="oracle-btn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            <span class="oracle-btn__label">Palantir</span>
+            <span class="badge" id="oracle-count" aria-label="Pistas restantes">3</span>
+          </button>
+        </div>
         <button class="icon-btn" id="btn-help" type="button" aria-label="Cómo jugar" title="Cómo jugar">?</button>
         <button class="icon-btn" id="btn-restart" type="button" aria-label="Reiniciar partida" title="Reiniciar partida">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -103,7 +122,7 @@
           </svg>
         </div>
 
-        <p class="eyebrow">Capítulo I · La Puerta Oeste</p>
+        <p class="eyebrow">Un sobre sellado</p>
         <h1 class="seal__title" id="seal-title">El Sello de <em>Moria</em></h1>
         <p class="seal__lede">
           Una carta sellada con tinta de plata aguarda tras la puerta.
@@ -123,7 +142,7 @@
             </div>
           </fieldset>
 
-          <p class="seal-form__hint" id="seal-hint" role="status" aria-live="polite">Seis cifras guardan la Puerta Oeste.</p>
+          <p class="seal-form__hint" id="seal-hint" role="status" aria-live="polite">Seis cifras guardan el sello.</p>
 
           <button class="btn btn--gold btn--wide" id="seal-submit" type="submit" disabled>
             <span>Abrir el sello</span>
@@ -140,53 +159,11 @@
          VISTA 2 · EL TRANSCRIPTOR (carta + progreso + Palantír + diccionario)
          ==================================================================== -->
     <section class="view view--game" id="view-transcriptor" data-view="playing" aria-labelledby="game-title" hidden>
+      <h1 class="sr-only" id="game-title" tabindex="-1" data-autofocus>Descifra la carta</h1>
       <div class="game-grid">
-
-        <!-- Columna de la carta -->
         <div class="letter-column">
-          <!-- Barra fija del juego: título, progreso, glosario y Palantír -->
-          <div class="game-sticky">
-            <div class="letter-toolbar">
-              <div class="letter-toolbar__heading">
-                <p class="eyebrow">Capítulo I · La Puerta Oeste</p>
-                <h1 class="game-title" id="game-title" tabindex="-1" data-autofocus>El Transcriptor</h1>
-              </div>
-
-              <div class="progress" aria-label="Progreso de descifrado">
-                <div class="progress__meta">
-                  <span class="progress__label" id="progress-label">Descifrado</span>
-                  <span class="progress__value" id="progress-value">0%</span>
-                </div>
-                <div class="progress__track" id="progress" role="progressbar" aria-labelledby="progress-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-                  <span class="progress__fill" id="progress-fill"></span>
-                </div>
-              </div>
-
-              <div class="letter-toolbar__actions">
-                <button class="btn btn--glossary" id="dict-fab" type="button" aria-controls="dictionary" aria-expanded="false">
-                  <svg class="btn__book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21V5.5z" />
-                    <path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20" />
-                    <path d="M8.5 7.5h7M8.5 11h4.5" />
-                  </svg>
-                  <span>Glosario</span>
-                  <svg class="btn__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                    <path d="M6 9l6 6 6-6" />
-                  </svg>
-                </button>
-
-                <button class="btn btn--oracle" id="oracle-btn" type="button">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                    <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                  <span class="oracle-btn__label"><span class="oracle-btn__long">Consultar al </span>Palantír</span>
-                  <span class="badge" id="oracle-count" aria-label="Pistas restantes">3</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Glosario desplegable: se abre por encima de la carta desde la barra fija -->
+          <!-- Anclaje fijo bajo la cabecera para el glosario desplegable -->
+          <div class="game-dock">
             <aside class="dictionary" id="dictionary" aria-labelledby="dict-title" aria-hidden="true" inert>
               <header class="dictionary__head">
                 <div>
@@ -231,18 +208,13 @@
             </aside>
           </div>
 
-          <article class="letter" aria-labelledby="letter-title">
-            <header class="letter__head">
-              <p class="eyebrow" id="letter-eyebrow">Hoja I · Inscripción de la Puerta Oeste</p>
-              <h2 class="letter__title" id="letter-title">La Carta de la Puerta Oeste</h2>
-              <p class="letter__meta" id="letter-meta">Transcripción</p>
-            </header>
-
+          <article class="letter" aria-label="Carta para descifrar">
             <div class="letter__body">
               <p class="letter__instructions">
                 <span class="letter__label">Cómo transcribir</span>
                 Observa cada palabra en Tengwar y escribe su lectura en español, una letra por casilla.
-                Las palabras con el ojo se consultan en tu carta física. La coma es un punto dorado a media
+                Las palabras con el ojo se consultan en tu carta física. Si una palabra aparece varias veces,
+                al acertarla se descifran todas sus apariciones. La coma es un punto dorado a media
                 altura (·) y el punto final son dos puntos apilados (:); ya están marcados y no se escriben.
               </p>
 
@@ -262,8 +234,8 @@
                 <span class="legend__punct"><span class="tengwar-punct tengwar-punct--period" aria-hidden="true"><span class="tengwar-punct__dot"></span><span class="tengwar-punct__dot"></span></span> punto</span>
               </div>
               <div class="letter__foot-info">
-                <p class="letter__hint" id="palantir-hint">El Palantír recarga pistas según las opciones de js/settings.js.</p>
-                <p class="letter__hint letter__hint--action">Cada pregunta del Palantír gasta una pista; si aciertas, eliges qué palabra revelar.</p>
+                <p class="letter__hint" id="palantir-hint">El Palantir recarga pistas según las opciones de js/settings.js.</p>
+                <p class="letter__hint letter__hint--action">Cada pregunta del Palantir gasta una pista; si aciertas, revela entre 1 y 3 palabras al azar. Sin pistas, responde una pregunta de recarga.</p>
               </div>
             </footer>
           </article>
@@ -290,7 +262,7 @@
         <p class="eyebrow">El sello se ha roto</p>
         <h1 class="completed__title" id="completed-title" tabindex="-1" data-autofocus>La puerta se abre</h1>
         <p class="completed__lede">
-          Has descifrado la carta de la Puerta Oeste. Este es el mensaje completo que dormía en la inscripción:
+          Has descifrado la carta. Este es el mensaje completo que dormía en la inscripción:
         </p>
 
         <blockquote class="completed__message" id="completed-message">«…»</blockquote>
@@ -333,7 +305,7 @@
   <div class="sheet-backdrop" id="sheet-backdrop"></div>
 
   <!-- ====================================================================
-       MODAL · ORÁCULO (pregunta del Palantír + elegir palabra a revelar)
+       MODAL · ORÁCULO (pregunta del Palantír o pregunta de recarga)
        ==================================================================== -->
   <dialog class="modal modal--oracle" id="modal-oracle" aria-labelledby="oracle-modal-title">
     <button class="icon-btn modal__close" type="button" data-close aria-label="Cerrar el Palantír">
@@ -347,7 +319,7 @@
     <p class="modal__lede" id="oracle-modal-lede"></p>
     <button class="help-inline" id="oracle-help" type="button">¿Necesitas ayuda aquí?</button>
 
-    <!-- Paso 1 · pregunta del Palantír (consume una pista al mostrarse) -->
+    <!-- Pregunta del Palantír (consume una pista al mostrarse) o de recarga -->
     <div class="oracle-step" id="oracle-step-trivia">
       <p class="oracle-chosen" id="oracle-chosen"></p>
       <p class="oracle-question" id="oracle-question"></p>
@@ -361,26 +333,20 @@
         <button class="btn btn--gold" id="trivia-confirm" type="button" disabled>Responder</button>
       </div>
     </div>
-
-    <!-- Paso 2 · acierto: elegir la palabra que se revelará -->
-    <div class="oracle-step" id="oracle-step-word" hidden>
-      <div class="oracle-words" id="oracle-words" role="group" aria-label="Palabras sin resolver"></div>
-      <div class="modal__actions">
-        <button class="btn btn--ghost" type="button" data-close>Ahora no</button>
-      </div>
-    </div>
   </dialog>
 
   <!-- ====================================================================
-       MODAL · RESULTADO DE LA PREGUNTA (acierto / fallo + reintento)
+       MODAL · RESULTADO DE LA PREGUNTA (acierto / fallo / recarga)
        ==================================================================== -->
   <dialog class="modal modal--result" id="modal-oracle-result" aria-labelledby="oracle-result-title" aria-describedby="oracle-result-message">
     <p class="eyebrow" id="oracle-result-eyebrow">El Palantír responde</p>
     <h2 class="modal__title" id="oracle-result-title">Respuesta</h2>
     <p class="modal__lede" id="oracle-result-message" role="status" aria-live="polite"></p>
+    <div class="oracle-revealed" id="oracle-revealed" hidden></div>
+    <p class="oracle-result-question" id="oracle-result-question" hidden></p>
     <div class="modal__actions">
       <button class="btn btn--ghost" id="oracle-result-exit" type="button">Salir</button>
-      <button class="btn btn--gold" id="oracle-result-primary" type="button">Elegir palabra</button>
+      <button class="btn btn--gold" id="oracle-result-primary" type="button">Continuar</button>
     </div>
   </dialog>
 
@@ -441,7 +407,7 @@
 
       <section class="tutorial-rule" aria-labelledby="tutorial-groups-title">
         <h3 id="tutorial-groups-title">Grupos y lectura</h3>
-        <p>El glosario reúne combinaciones como «ch», «ll», «rr», «qu» y «gu». Escribe una letra por casilla; la palabra se comprueba al completarla. Las palabras con el ojo se consultan en la carta física.</p>
+        <p>El glosario reúne combinaciones como «ch», «ll», «rr», «qu» y «gu». Escribe una letra por casilla; la palabra se comprueba al completarla. Si una palabra aparece varias veces en la carta, al descifrarla se completan todas sus apariciones. Las palabras con el ojo se consultan en la carta física.</p>
       </section>
     </div>
 
@@ -499,6 +465,7 @@
   <script src="js/letter.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/questions.js"></script>
+  <script src="js/questions-recharge.js"></script>
   <script src="js/ui.js"></script>
   <!-- Módulos ES: app importa crypto.js y storage.js -->
   <script type="module" src="js/app.js"></script>

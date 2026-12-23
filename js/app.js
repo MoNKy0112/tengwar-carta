@@ -32,14 +32,18 @@ const STARTING_PALANTIR_CHARGES = Math.min(
 const REVEAL_COST = settingInteger(PALANTIR_SETTINGS.costPerReveal, 1, 1);
 const WORD_RECHARGE = PALANTIR_SETTINGS.rechargeByCorrectWords || {};
 const TIME_RECHARGE = PALANTIR_SETTINGS.rechargeByTime || {};
+const QUESTION_RECHARGE = PALANTIR_SETTINGS.rechargeByQuestion || {};
 const WORDS_PER_CHARGE = settingInteger(WORD_RECHARGE.every, 3, 1);
 const WORD_CHARGE_AMOUNT = settingInteger(WORD_RECHARGE.amount, 1, 1);
 const WORD_RECHARGE_ENABLED = WORD_RECHARGE.enabled !== false;
 const IDLE_CHARGE_MS = settingInteger(TIME_RECHARGE.intervalSeconds, 60, 1) * 1000;
 const IDLE_CHARGE_AMOUNT = settingInteger(TIME_RECHARGE.amount, 1, 1);
 const IDLE_RECHARGE_ENABLED = TIME_RECHARGE.enabled !== false;
+const QUESTION_RECHARGE_ENABLED = QUESTION_RECHARGE.enabled !== false;
+const QUESTION_CHARGE_AMOUNT = settingInteger(QUESTION_RECHARGE.amount, 1, 1);
 const REPEAT_QUESTIONS = PALANTIR_SETTINGS.repeatQuestionsAfterAllUsed !== false;
 let triviaQuestions = [];
+let rechargeQuestions = [];
 
 /*
  * Estado de la partida. Su forma coincide exactamente con la que persiste
@@ -131,20 +135,71 @@ async function buildModels() {
   }));
 }
 
-function letterTitle() {
-  return String(LETTER_CONTENT.title || (CONFIG.game && CONFIG.game.title) || 'La Carta');
+function normalizeAnswer(value) {
+  return String(value == null ? '' : value).trim().toLocaleLowerCase('es');
 }
 
-function letterChapter() {
-  return String(LETTER_CONTENT.chapter || (CONFIG.game && CONFIG.game.chapter) || '');
+/** Índices de todas las tarjetas cuya palabra coincide con la indicada. */
+function equivalentWordIndexes(index) {
+  const target = models[index];
+  if (!target || !target.answer) return [];
+  const key = normalizeAnswer(target.answer);
+  return models.filter(function (word) {
+    return word && word.answer && normalizeAnswer(word.answer) === key;
+  }).map(function (word) {
+    return word.index;
+  });
 }
 
-async function prepareTriviaQuestions() {
-  const configured = Array.isArray(window.TC.PERSONAL_QUESTIONS)
-    ? window.TC.PERSONAL_QUESTIONS
-    : [];
-  const fallback = Array.isArray(CONFIG.ORACLE_TRIVIA) ? CONFIG.ORACLE_TRIVIA : [];
-  if (!configured.length) return fallback;
+/**
+ * Descifra una palabra y todas sus apariciones repetidas en la carta.
+ * @param {number} index
+ * @param {{status?: string|((wordIndex:number, isTyped:boolean)=>string)}} [options]
+ * @returns {number[]} índices que se han marcado como resueltos ahora
+ */
+function solveWord(index, options) {
+  const opts = options || {};
+  const target = models[index];
+  if (!target || !target.answer) return [];
+
+  const solvedNow = [];
+  equivalentWordIndexes(index).forEach(function (wordIndex) {
+    if (isSolved(wordIndex)) return;
+    const word = models[wordIndex];
+    const canonical = word.answer || target.answer;
+    state.solvedWords[String(wordIndex)] = canonical;
+    ui.fillWord(wordIndex, canonical);
+    let status = 'Descifrada';
+    if (typeof opts.status === 'function') status = opts.status(wordIndex, wordIndex === index);
+    else if (typeof opts.status === 'string') status = opts.status;
+    ui.setWordSolved(wordIndex, { status: status || 'Descifrada' });
+    solvedNow.push(wordIndex);
+  });
+  return solvedNow;
+}
+
+/** Una entrada por palabra distinta pendiente de descifrar. */
+function unsolvedWordGroups() {
+  const seen = new Set();
+  const groups = [];
+  models.forEach(function (word) {
+    if (!word || !word.answer) return;
+    const key = normalizeAnswer(word.answer);
+    if (seen.has(key)) return;
+    const indexes = equivalentWordIndexes(word.index);
+    if (!indexes.some(function (index) { return !isSolved(index); })) return;
+    seen.add(key);
+    groups.push(word);
+  });
+  return groups;
+}
+
+async function prepareQuestionBank(configured, options) {
+  const opts = options || {};
+  const label = opts.label || 'Pregunta';
+  const idPrefix = opts.idPrefix || 'pregunta';
+  const fallback = Array.isArray(opts.fallback) ? opts.fallback : [];
+  if (!Array.isArray(configured) || !configured.length) return fallback;
 
   const prepared = [];
   const seenIds = new Set();
@@ -155,42 +210,76 @@ async function prepareTriviaQuestions() {
     const answers = item && Array.isArray(item.answers)
       ? item.answers.map(function (answer) { return String(answer == null ? '' : answer).trim(); })
       : [];
-    const id = item && item.id ? String(item.id).trim() : 'pregunta-personal-' + (index + 1);
+    const id = item && item.id ? String(item.id).trim() : idPrefix + '-' + (index + 1);
     const question = item && typeof item.question === 'string' ? item.question.trim() : '';
     const correct = item && item.correct != null ? String(item.correct).trim() : '';
     const normalizedCorrect = correct.toLocaleLowerCase('es');
 
     if (!id || seenIds.has(id) || !question || answers.length !== 4 || answers.some(function (answer) { return !answer; })) {
-      console.warn('Pregunta personal ignorada: revisa id, question y sus cuatro answers.', item);
+      console.warn(label + ' ignorada: revisa id, question y sus cuatro answers.', item);
       continue;
     }
     if (!answers.some(function (answer) { return answer.toLocaleLowerCase('es') === normalizedCorrect; })) {
-      console.warn('Pregunta personal ignorada: correct debe coincidir con una de las cuatro answers.', id);
+      console.warn(label + ' ignorada: correct debe coincidir con una de las cuatro answers.', id);
       continue;
     }
 
-    const options = {};
-    keys.forEach(function (key, answerIndex) { options[key] = answers[answerIndex]; });
+    const optionsMap = {};
+    keys.forEach(function (key, answerIndex) { optionsMap[key] = answers[answerIndex]; });
     try {
       prepared.push({
         id: id,
         question: question,
-        options: options,
+        options: optionsMap,
         correctHash: await sha256WithSalt(correct, CONFIG.game.salt),
         failureMessage: item.failureMessage == null ? '' : String(item.failureMessage).trim(),
         successMessage: item.successMessage == null ? '' : String(item.successMessage).trim()
       });
       seenIds.add(id);
     } catch (error) {
-      console.warn('No se pudo preparar la pregunta personal:', id, error);
+      console.warn('No se pudo preparar la pregunta:', id, error);
     }
   }
 
   if (!prepared.length) {
-    console.warn('No hay preguntas personales válidas; se usarán las preguntas de demostración.');
+    console.warn('No hay preguntas válidas para ' + label.toLocaleLowerCase('es') + '; se usará el respaldo.');
     return fallback;
   }
   return prepared;
+}
+
+async function prepareTriviaQuestions() {
+  const configured = Array.isArray(window.TC.PERSONAL_QUESTIONS)
+    ? window.TC.PERSONAL_QUESTIONS
+    : [];
+  const fallback = Array.isArray(CONFIG.ORACLE_TRIVIA) ? CONFIG.ORACLE_TRIVIA : [];
+  return prepareQuestionBank(configured, {
+    label: 'Pregunta personal',
+    idPrefix: 'pregunta-personal',
+    fallback: fallback
+  });
+}
+
+async function prepareRechargeQuestions() {
+  const configured = Array.isArray(window.TC.RECHARGE_QUESTIONS)
+    ? window.TC.RECHARGE_QUESTIONS
+    : [];
+  return prepareQuestionBank(configured, {
+    label: 'Pregunta de recarga',
+    idPrefix: 'pregunta-recarga',
+    fallback: []
+  });
+}
+
+function questionPool(bank) {
+  const unused = bank.filter(function (item) {
+    return item && item.id && state.usedTriviaIds.indexOf(item.id) === -1;
+  });
+  return unused.length || !REPEAT_QUESTIONS ? unused : bank;
+}
+
+function rechargeQuestionsAvailable() {
+  return QUESTION_RECHARGE_ENABLED && questionPool(rechargeQuestions).length > 0;
 }
 
 function totalWords() {
@@ -241,7 +330,7 @@ function initSeal() {
   const digits = $$('.seal-digit');
   const submit = $('#seal-submit');
   const hint = $('#seal-hint');
-  const DEFAULT_HINT = 'Seis cifras guardan la Puerta Oeste.';
+  const DEFAULT_HINT = 'Seis cifras guardan el sello.';
   if (!form || !group || !digits.length) return;
 
   let checking = false;
@@ -404,19 +493,7 @@ function enterPlaying(options) {
 function refreshDashboard() {
   refreshProgress();
   updateOracleUI();
-
-  const eyebrow = $('#letter-eyebrow');
-  const title = $('#letter-title');
-  const meta = $('#letter-meta');
-  const brandSubtitle = $('#brand-subtitle');
-  if (eyebrow) eyebrow.textContent = letterChapter();
-  if (title) title.textContent = letterTitle();
-  if (brandSubtitle) brandSubtitle.textContent = letterTitle();
-  document.title = letterTitle() + ' · Minijuego de descifrado';
-  if (meta) {
-    const total = totalWords();
-    meta.textContent = total + (total === 1 ? ' palabra' : ' palabras') + ' · transcripción';
-  }
+  document.title = 'Tengwar · Minijuego de descifrado';
 }
 
 function refreshProgress() {
@@ -470,10 +547,11 @@ async function validateWord(index, text) {
         continue;
       }
 
-      const canonical = word.answer || current.trim().toLowerCase();
-      state.solvedWords[String(index)] = canonical;
-      ui.fillWord(index, canonical);
-      ui.setWordSolved(index, { status: 'Descifrada' });
+      solveWord(index, {
+        status: function (wordIndex, isTyped) {
+          return isTyped ? 'Descifrada' : 'Descifrada también';
+        }
+      });
       afterWordSolved({ towardCharge: true });
       break;
     }
@@ -506,10 +584,13 @@ function afterWordSolved(options) {
   startIdleTimer();
 
   if (opts.towardCharge && WORD_RECHARGE_ENABLED) {
-    streak += 1;
-    if (streak >= WORDS_PER_CHARGE) {
-      streak = 0;
-      grantOracleCharge('words');
+    const solvedNow = Math.max(1, Number(opts.count) || 1);
+    for (let i = 0; i < solvedNow; i += 1) {
+      streak += 1;
+      if (streak >= WORDS_PER_CHARGE) {
+        streak = 0;
+        grantOracleCharge('words');
+      }
     }
   }
 
@@ -537,9 +618,11 @@ function updateOracleUI() {
   if (button) {
     button.classList.toggle('is-empty', count < REVEAL_COST);
     const detail = count < REVEAL_COST
-      ? 'Sin pistas suficientes'
+      ? (rechargeQuestionsAvailable()
+        ? 'Sin pistas suficientes; responde una pregunta de recarga para conseguir más'
+        : 'Sin pistas suficientes')
       : count + (count === 1 ? ' pista disponible' : ' pistas disponibles');
-    button.setAttribute('aria-label', 'Consultar el Palantír. ' + detail);
+    button.setAttribute('aria-label', 'Consultar el Palantir. ' + detail);
   }
 
   const hint = $('#palantir-hint');
@@ -552,15 +635,25 @@ function updateOracleUI() {
       const seconds = IDLE_CHARGE_MS / 1000;
       rules.push('+' + IDLE_CHARGE_AMOUNT + ' cada ' + seconds + ' s');
     }
-    hint.textContent = rules.length
-      ? 'El Palantír recarga pistas ' + rules.join(' o ') + '. Máximo: ' + MAX_PALANTIR_CHARGES + '.'
-      : 'Las recargas del Palantír están desactivadas.';
+    if (rechargeQuestionsAvailable()) {
+      rules.push('+' + QUESTION_CHARGE_AMOUNT + ' respondiendo preguntas de recarga');
+    }
+    const joined = rules.length > 1
+      ? rules.slice(0, -1).join(', ') + ' o ' + rules[rules.length - 1]
+      : rules[0];
+    hint.textContent = joined
+      ? 'El Palantir recarga pistas ' + joined + '. Máximo: ' + MAX_PALANTIR_CHARGES + '.'
+      : 'Las recargas del Palantir están desactivadas.';
   }
 }
 
 function grantOracleCharge(reason) {
   const current = Math.max(0, Math.floor(Number(state.oracleCharges) || 0));
-  const amount = reason === 'idle' ? IDLE_CHARGE_AMOUNT : WORD_CHARGE_AMOUNT;
+  const amount = reason === 'idle'
+    ? IDLE_CHARGE_AMOUNT
+    : reason === 'question'
+      ? QUESTION_CHARGE_AMOUNT
+      : WORD_CHARGE_AMOUNT;
   const granted = Math.min(amount, Math.max(0, MAX_PALANTIR_CHARGES - current));
   if (!granted) return 0;
 
@@ -571,7 +664,9 @@ function grantOracleCharge(reason) {
 
   const trigger = reason === 'idle'
     ? 'El Palantír recupera su luz tras la espera'
-    : 'Has descifrado ' + WORDS_PER_CHARGE + (WORDS_PER_CHARGE === 1 ? ' palabra' : ' palabras');
+    : reason === 'question'
+      ? 'Respuesta de recarga correcta'
+      : 'Has descifrado ' + WORDS_PER_CHARGE + (WORDS_PER_CHARGE === 1 ? ' palabra' : ' palabras');
   ui.toast(trigger + ': +' + granted + (granted === 1 ? ' pista.' : ' pistas.'), { tone: 'success' });
   return granted;
 }
@@ -607,9 +702,7 @@ function initOracle() {
     eyebrow: $('#oracle-eyebrow', dialog),
     title: $('#oracle-modal-title', dialog),
     lede: $('#oracle-modal-lede', dialog),
-    stepWord: $('#oracle-step-word', dialog),
     stepTrivia: $('#oracle-step-trivia', dialog),
-    words: $('#oracle-words', dialog),
     chosen: $('#oracle-chosen', dialog),
     question: $('#oracle-question', dialog),
     options: $('#trivia-options', dialog),
@@ -618,17 +711,19 @@ function initOracle() {
     resultEyebrow: resultDialog ? $('#oracle-result-eyebrow', resultDialog) : null,
     resultTitle: resultDialog ? $('#oracle-result-title', resultDialog) : null,
     resultMessage: resultDialog ? $('#oracle-result-message', resultDialog) : null,
+    resultRevealed: resultDialog ? $('#oracle-revealed', resultDialog) : null,
+    resultQuestion: resultDialog ? $('#oracle-result-question', resultDialog) : null,
     resultPrimary: resultDialog ? $('#oracle-result-primary', resultDialog) : null,
     resultExit: resultDialog ? $('#oracle-result-exit', resultDialog) : null
   };
 
   const view = {
-    step: 'trivia',
-    wordIndex: null,
+    mode: 'normal',
     trivia: null,
     selectedKey: null,
     checking: false,
-    resultMode: null
+    resultMode: null,
+    completionPending: false
   };
   let resultTimer = null;
 
@@ -636,18 +731,18 @@ function initOracle() {
     return Math.max(0, Math.floor(Number(state.oracleCharges) || 0));
   }
 
-  function triviaPool() {
-    const unused = triviaQuestions.filter(function (item) {
-      return item && item.id && state.usedTriviaIds.indexOf(item.id) === -1;
-    });
-    return unused.length || !REPEAT_QUESTIONS ? unused : triviaQuestions;
-  }
-
   function findTriviaById(id) {
     if (!id) return null;
-    return triviaQuestions.find(function (item) {
+    const all = triviaQuestions.concat(rechargeQuestions);
+    return all.find(function (item) {
       return item && item.id === id;
     }) || null;
+  }
+
+  function pickFromBank(bank) {
+    const pool = questionPool(bank);
+    if (!pool.length) return null;
+    return pool[Math.floor(Math.random() * pool.length)];
   }
 
   function setFeedback(message, tone) {
@@ -656,54 +751,30 @@ function initOracle() {
     els.feedback.dataset.tone = tone || 'neutral';
   }
 
-  function showStep(step) {
-    view.step = step;
-    if (els.stepWord) els.stepWord.hidden = step !== 'word';
-    if (els.stepTrivia) els.stepTrivia.hidden = step !== 'trivia';
-
-    if (step === 'word') {
-      if (els.eyebrow) els.eyebrow.textContent = 'El Palantír responde';
-      if (els.title) els.title.textContent = 'Elige una palabra';
-      if (els.lede) els.lede.textContent = 'Acierto confirmado. Elige qué palabra quieres que el Palantír revele.';
-    } else {
-      if (els.eyebrow) els.eyebrow.textContent = 'El Palantír pregunta';
-      if (els.title) els.title.textContent = 'Responde la pregunta';
-      if (els.lede) els.lede.textContent = 'Cada pregunta consume una pista. Si aciertas, después eliges qué palabra revelar.';
-    }
-  }
-
   function updateChosen() {
     if (!els.chosen) return;
+    if (view.mode === 'recharge') {
+      els.chosen.textContent = 'Pregunta de recarga · sin coste';
+      return;
+    }
     const left = remainingCharges();
     els.chosen.textContent = 'Pista usada · ' + (left === 0
       ? 'sin pistas restantes'
       : left + (left === 1 ? ' pista restante' : ' pistas restantes'));
   }
 
-  function renderWordChoices() {
-    if (!els.words) return;
-    els.words.textContent = '';
-
-    models.filter(function (word) {
-      return word.answer && !isSolved(word.index);
-    }).forEach(function (word) {
-      const count = Array.from(word.answer).length;
-      const button = document.createElement('button');
-      button.className = 'oracle-word' + (word.physicalOnly ? ' oracle-word--physical' : '');
-      button.type = 'button';
-      button.dataset.wordIndex = String(word.index);
-
-      const num = document.createElement('span');
-      num.className = 'oracle-word__num';
-      num.textContent = 'Palabra ' + (word.index + 1);
-
-      const meta = document.createElement('span');
-      meta.className = 'oracle-word__meta';
-      meta.textContent = (word.physicalOnly ? 'Carta física · ' : '') + count + (count === 1 ? ' letra' : ' letras');
-
-      button.append(num, meta);
-      els.words.appendChild(button);
-    });
+  function showTriviaStep() {
+    if (els.stepTrivia) els.stepTrivia.hidden = false;
+    if (view.mode === 'recharge') {
+      if (els.eyebrow) els.eyebrow.textContent = 'El Palantír se recarga';
+      if (els.title) els.title.textContent = 'Consigue una pista';
+      if (els.lede) els.lede.textContent = 'Responde esta pregunta para recuperar una pista. No gasta ninguna pista.';
+    } else {
+      if (els.eyebrow) els.eyebrow.textContent = 'El Palantír pregunta';
+      if (els.title) els.title.textContent = 'Responde la pregunta';
+      if (els.lede) els.lede.textContent = 'Cada pregunta consume una pista. Si aciertas, el Palantír revelará entre 1 y 3 palabras al azar.';
+    }
+    updateChosen();
   }
 
   function selectOption(button) {
@@ -770,27 +841,77 @@ function initOracle() {
     }
   }
 
-  /** Muestra una pregunta y consume la pista si es nueva. La pregunta queda
-   *  pendiente en el guardado hasta que se responde, para que no se pueda saltar. */
-  function presentTrivia(trivia, shouldConsume) {
+  function clearRevealed() {
+    if (els.resultRevealed) {
+      els.resultRevealed.textContent = '';
+      els.resultRevealed.hidden = true;
+    }
+    if (els.resultQuestion) {
+      els.resultQuestion.textContent = '';
+      els.resultQuestion.hidden = true;
+    }
+  }
+
+  function renderRevealedWords(revealed) {
+    if (!els.resultRevealed) return;
+    els.resultRevealed.textContent = '';
+    if (!revealed || !revealed.length) {
+      els.resultRevealed.hidden = true;
+      return;
+    }
+
+    revealed.forEach(function (item) {
+      const article = document.createElement('article');
+      article.className = 'revealed-word';
+
+      const label = document.createElement('p');
+      label.className = 'revealed-word__label';
+      label.textContent = 'Palabra ' + (item.index + 1) + ' descifrada';
+
+      const answer = document.createElement('p');
+      answer.className = 'revealed-word__answer';
+      answer.textContent = item.answer;
+
+      const glyph = document.createElement('div');
+      glyph.className = 'revealed-word__glyph';
+      glyph.appendChild(ui.createTengwarWord(item.answer, item.punctuation));
+
+      article.append(label, answer, glyph);
+
+      if (item.occurrences > 1) {
+        const note = document.createElement('p');
+        note.className = 'revealed-word__note';
+        note.textContent = 'Aparece ' + item.occurrences + ' veces en la carta; se descifraron todas.';
+        article.appendChild(note);
+      }
+
+      els.resultRevealed.appendChild(article);
+    });
+    els.resultRevealed.hidden = false;
+  }
+
+  /** Muestra una pregunta y consume la pista si es nueva. La pregunta normal
+   *  queda pendiente en el guardado hasta que se responde, para que no se pueda saltar. */
+  function presentTrivia(trivia, options) {
+    const opts = options || {};
     clearResultTimer();
+    view.mode = opts.mode === 'recharge' ? 'recharge' : 'normal';
     view.trivia = trivia;
-    view.wordIndex = null;
     view.resultMode = null;
+    view.completionPending = false;
     resetTriviaUI();
 
-    if (shouldConsume) {
+    if (view.mode === 'normal' && opts.consume !== false) {
       state.oracleCharges = Math.max(0, remainingCharges() - REVEAL_COST);
       oracleUses += 1;
     }
-    if (state.usedTriviaIds.indexOf(trivia.id) === -1) state.usedTriviaIds.push(trivia.id);
-    state.pendingTriviaId = trivia.id;
+    if (trivia && trivia.id && state.usedTriviaIds.indexOf(trivia.id) === -1) state.usedTriviaIds.push(trivia.id);
+    if (view.mode === 'normal') state.pendingTriviaId = trivia.id;
     save();
     updateOracleUI();
 
     renderTrivia(trivia);
-    showStep('trivia');
-    updateChosen();
+    showTriviaStep();
     if (currentScreen === PLAYING) startIdleTimer();
   }
 
@@ -801,23 +922,23 @@ function initOracle() {
     ui.toast(
       recovery.length
         ? 'El Palantír necesita ' + REVEAL_COST + (REVEAL_COST === 1 ? ' pista. Recupérala con ' : ' pistas. Recupéralas con ') + recovery.join(' o ') + '.'
-        : 'No hay pistas disponibles y las recargas están desactivadas en settings.js.',
+        : 'No hay pistas disponibles y no hay preguntas de recarga configuradas.',
       { tone: 'warn', duration: 4400 }
     );
   }
 
-  function startNewQuestion() {
-    if (remainingCharges() < REVEAL_COST) {
-      toastNoCharges();
-      return false;
-    }
-    const pool = triviaPool();
-    if (!pool.length) {
-      ui.toast('No hay preguntas del Palantír configuradas.', { tone: 'warn' });
-      return false;
-    }
-    const trivia = pool[Math.floor(Math.random() * pool.length)];
-    presentTrivia(trivia, true);
+  function startNormalQuestion() {
+    if (remainingCharges() < REVEAL_COST) return false;
+    const trivia = pickFromBank(triviaQuestions);
+    if (!trivia) return false;
+    presentTrivia(trivia, { mode: 'normal', consume: true });
+    return true;
+  }
+
+  function startRechargeQuestion() {
+    const trivia = pickFromBank(rechargeQuestions);
+    if (!trivia) return false;
+    presentTrivia(trivia, { mode: 'recharge', consume: false });
     return true;
   }
 
@@ -827,147 +948,250 @@ function initOracle() {
     view.resultMode = null;
   }
 
-  function openWordStep() {
+  function finishIfComplete() {
     if (currentScreen !== PLAYING) return;
-    view.trivia = null;
-    view.wordIndex = null;
-    renderWordChoices();
-    showStep('word');
-    if (els.words && !$('.oracle-word', els.words)) {
-      ui.closeModal(dialog);
-      return;
-    }
+    if (!view.completionPending) return;
+    if (totalWords() <= 0 || solvedCount() < totalWords()) return;
+    view.completionPending = false;
     window.setTimeout(function () {
-      if (!dialog.open || view.step !== 'word') return;
-      const first = $('.oracle-word', els.words);
-      if (first) first.focus({ preventScroll: true });
-    }, 40);
+      if (currentScreen === PLAYING) completeGame();
+    }, 140);
   }
 
-  function revealWord(index) {
-    const word = models[index];
-    if (!word || !word.answer || isSolved(index)) return;
+  function exitResult() {
+    closeResultDialog();
+    ui.closeModal(dialog);
+    finishIfComplete();
+  }
 
-    state.solvedWords[String(index)] = word.answer;
-    ui.fillWord(index, word.answer);
-    ui.setWordSolved(index, { status: 'Revelada por el Palantír' });
+  function revealRandomWords() {
+    const groups = unsolvedWordGroups();
+    if (!groups.length) return [];
+
+    const count = Math.min(groups.length, 1 + Math.floor(Math.random() * 3));
+    const pool = groups.slice();
+    for (let i = pool.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const temp = pool[i];
+      pool[i] = pool[j];
+      pool[j] = temp;
+    }
+
+    const revealed = [];
+    pool.slice(0, count).forEach(function (word) {
+      const occurrences = equivalentWordIndexes(word.index).length;
+      const solvedNow = solveWord(word.index, { status: 'Revelada por el Palantír' });
+      if (!solvedNow.length) return;
+      revealed.push({
+        index: word.index,
+        answer: word.answer,
+        punctuation: word.punctuation || '',
+        occurrences: occurrences
+      });
+    });
 
     refreshProgress();
     updateOracleUI();
+    if (totalWords() > 0 && solvedCount() >= totalWords()) view.completionPending = true;
     save();
+    return revealed;
+  }
 
-    closeResultDialog();
-    ui.closeModal(dialog);
+  /** Ventana emergente con el mensaje de acierto, fallo o recarga. */
+  function showResult(mode, trivia, optionText, revealed, extra) {
+    if (!resultDialog) return;
 
-    if (totalWords() > 0 && solvedCount() >= totalWords()) {
-      window.setTimeout(function () {
-        if (currentScreen === PLAYING) completeGame();
-      }, 240);
-    } else {
-      ui.toast('Palabra ' + (index + 1) + ' revelada por el Palantír.', { tone: 'success' });
+    clearResultTimer();
+    clearRevealed();
+    view.resultMode = mode;
+    const left = remainingCharges();
+    const extraData = extra || {};
+
+    let eyebrowText = 'El Palantír responde';
+    let titleText = 'Respuesta';
+    let messageText = '';
+    let messageTone = 'neutral';
+    let questionText = '';
+    let primaryText = 'Continuar';
+    let primaryVisible = true;
+    let exitText = 'Salir';
+    let exitVisible = true;
+
+    if (mode === 'success') {
+      eyebrowText = 'El Palantír asiente';
+      messageText = trivia.successMessage || ('El Palantír asiente: «' + optionText + '» es la respuesta.');
+      messageTone = 'success';
+      if (revealed.length === 1) {
+        titleText = 'Palabra ' + (revealed[0].index + 1) + ' descifrada';
+      } else if (revealed.length > 1) {
+        titleText = revealed.length + ' palabras descifradas';
+      } else {
+        titleText = 'Sin palabras pendientes';
+      }
+      renderRevealedWords(revealed);
+
+      if (view.completionPending) {
+        questionText = 'Has descifrado todas las palabras de la carta.';
+        primaryText = 'Ver el mensaje completo';
+        exitVisible = false;
+      } else if (!revealed.length) {
+        questionText = 'No quedan palabras por revelar.';
+        primaryText = 'Volver a la carta';
+        exitVisible = false;
+      } else if (left >= REVEAL_COST) {
+        questionText = '¿Quieres usar otra pista de pregunta?';
+        primaryText = 'Sí, usar otra pista';
+        exitText = 'No, volver a la carta';
+      } else if (rechargeQuestionsAvailable()) {
+        questionText = 'No te quedan pistas. ¿Quieres responder una pregunta de recarga para conseguir otra?';
+        primaryText = 'Conseguir otra pista';
+        exitText = 'No, volver a la carta';
+      } else {
+        questionText = 'No te quedan pistas.';
+        primaryText = 'Volver a la carta';
+        exitVisible = false;
+      }
+    } else if (mode === 'failure') {
+      eyebrowText = 'El Palantír niega';
+      titleText = 'Respuesta incorrecta';
+      messageText = trivia.failureMessage || 'El Palantír niega con la cabeza: esa no es la respuesta.';
+      messageTone = 'error';
+
+      if (left >= REVEAL_COST) {
+        questionText = 'Te ' + (left === 1 ? 'queda 1 pista' : 'quedan ' + left + ' pistas') +
+          '. ¿Quieres usar otra oportunidad de pista o salir?';
+        primaryText = 'Otra oportunidad de pista';
+        exitText = 'Salir';
+      } else if (rechargeQuestionsAvailable()) {
+        questionText = 'No quedan pistas. ¿Quieres responder una pregunta de recarga para conseguir una?';
+        primaryText = 'Conseguir una pista';
+        exitText = 'Salir';
+      } else {
+        questionText = 'No quedan pistas: el Palantír se apaga.';
+        primaryText = 'Volver a la carta';
+        exitVisible = false;
+        resultTimer = window.setTimeout(function () {
+          resultTimer = null;
+          if (resultDialog.open) exitResult();
+        }, 4200);
+      }
+    } else if (mode === 'recharge-success') {
+      const granted = Math.max(0, Math.floor(Number(extraData.granted) || 0));
+      eyebrowText = 'El Palantír se recarga';
+      titleText = 'Pista recuperada';
+      messageText = trivia.successMessage || ('El Palantír asiente: «' + optionText + '» es la respuesta.');
+      messageTone = 'success';
+
+      if (granted > 0 && left >= REVEAL_COST) {
+        questionText = 'Has recuperado ' + granted + (granted === 1 ? ' pista' : ' pistas') +
+          '. ¿Quieres usarla en una pregunta del Palantír?';
+        primaryText = 'Usar mi pista';
+        exitText = 'Volver a la carta';
+      } else {
+        questionText = granted > 0
+          ? 'Has recuperado ' + granted + (granted === 1 ? ' pista' : ' pistas') + '.'
+          : 'No se pudo recuperar ninguna pista.';
+        primaryText = 'Volver a la carta';
+        exitVisible = false;
+      }
+    } else if (mode === 'recharge-failure') {
+      eyebrowText = 'El Palantír se recarga';
+      titleText = 'Respuesta incorrecta';
+      messageText = trivia.failureMessage || 'El Palantír niega con la cabeza: esa no es la respuesta.';
+      messageTone = 'error';
+
+      if (rechargeQuestionsAvailable()) {
+        questionText = 'No se recuperó ninguna pista. ¿Quieres intentar otra pregunta de recarga?';
+        primaryText = 'Otra pregunta de recarga';
+        exitText = 'Salir';
+      } else {
+        questionText = 'No se recuperó ninguna pista y no quedan preguntas de recarga.';
+        primaryText = 'Volver a la carta';
+        exitVisible = false;
+      }
     }
+
+    if (els.resultEyebrow) els.resultEyebrow.textContent = eyebrowText;
+    if (els.resultTitle) els.resultTitle.textContent = titleText;
+    if (els.resultMessage) {
+      els.resultMessage.textContent = messageText;
+      els.resultMessage.dataset.tone = messageTone;
+    }
+    if (els.resultQuestion) {
+      els.resultQuestion.textContent = questionText;
+      els.resultQuestion.hidden = !questionText;
+    }
+    if (els.resultPrimary) {
+      els.resultPrimary.hidden = !primaryVisible;
+      els.resultPrimary.disabled = false;
+      els.resultPrimary.textContent = primaryText;
+    }
+    if (els.resultExit) {
+      els.resultExit.hidden = !exitVisible;
+      els.resultExit.textContent = exitText;
+    }
+
+    ui.openModal(resultDialog);
+    window.setTimeout(function () {
+      if (!resultDialog.open || !els.resultPrimary || els.resultPrimary.hidden) {
+        if (resultDialog.open && els.resultExit && !els.resultExit.hidden) {
+          els.resultExit.focus({ preventScroll: true });
+        }
+        return;
+      }
+      els.resultPrimary.focus({ preventScroll: true });
+    }, 40);
   }
 
-  function attachMessage(base, next) {
-    const text = String(base == null ? '' : base).trim();
-    return text + (/[.!?…:;)]$/.test(text) ? ' ' : '. ') + next;
-  }
+  function handleResultPrimary() {
+    const mode = view.resultMode;
+    if (!mode) return;
 
-  /** Ventana emergente con el mensaje de acierto o fallo. */
-  function showResult(mode, trivia, optionText) {
-    if (!resultDialog) {
-      if (mode === 'success') {
-        openWordStep();
-      } else if (remainingCharges() >= REVEAL_COST) {
-        if (!startNewQuestion()) ui.closeModal(dialog);
+    if (mode === 'success') {
+      if (view.completionPending) {
+        exitResult();
+        return;
+      }
+      closeResultDialog();
+      if (remainingCharges() >= REVEAL_COST) {
+        if (!startNormalQuestion()) ui.closeModal(dialog);
+      } else if (rechargeQuestionsAvailable()) {
+        if (!startRechargeQuestion()) ui.closeModal(dialog);
       } else {
         ui.closeModal(dialog);
       }
       return;
     }
 
-    clearResultTimer();
-    view.resultMode = mode;
-    const left = remainingCharges();
-    const messageEl = els.resultMessage;
-
-    if (mode === 'success') {
-      const base = trivia.successMessage || ('El Palantír asiente: «' + optionText + '» es la respuesta.');
-      if (els.resultEyebrow) els.resultEyebrow.textContent = 'El Palantír asiente';
-      if (els.resultTitle) els.resultTitle.textContent = 'Respuesta correcta';
-      if (messageEl) {
-        messageEl.textContent = attachMessage(base, 'Ahora elige la palabra que quieres que revele.');
-        messageEl.dataset.tone = 'success';
-      }
-      if (els.resultPrimary) {
-        els.resultPrimary.hidden = false;
-        els.resultPrimary.disabled = false;
-        els.resultPrimary.textContent = 'Elegir palabra';
-      }
-      if (els.resultExit) els.resultExit.hidden = true;
-    } else {
-      const base = trivia.failureMessage || 'El Palantír niega con la cabeza: esa no es la respuesta.';
-      if (els.resultEyebrow) els.resultEyebrow.textContent = 'El Palantír niega';
-      if (els.resultTitle) els.resultTitle.textContent = 'Respuesta incorrecta';
-      if (messageEl) messageEl.dataset.tone = 'error';
-      if (els.resultExit) {
-        els.resultExit.hidden = false;
-        els.resultExit.textContent = 'Salir';
-      }
-      if (left >= REVEAL_COST) {
-        if (messageEl) {
-          messageEl.textContent = attachMessage(base, 'Te ' + (left === 1 ? 'queda 1 pista' : 'quedan ' + left + ' pistas') +
-            '. ¿Quieres usar otra oportunidad de pista o salir?');
-        }
-        if (els.resultPrimary) {
-          els.resultPrimary.hidden = false;
-          els.resultPrimary.disabled = false;
-          els.resultPrimary.textContent = 'Otra oportunidad de pista';
-        }
+    if (mode === 'failure') {
+      closeResultDialog();
+      if (remainingCharges() >= REVEAL_COST) {
+        if (!startNormalQuestion()) ui.closeModal(dialog);
+      } else if (rechargeQuestionsAvailable()) {
+        if (!startRechargeQuestion()) ui.closeModal(dialog);
       } else {
-        if (messageEl) messageEl.textContent = attachMessage(base, 'No quedan pistas: el Palantír se apaga.');
-        if (els.resultPrimary) {
-          els.resultPrimary.hidden = false;
-          els.resultPrimary.disabled = false;
-          els.resultPrimary.textContent = 'Volver a la carta';
-        }
-        if (els.resultExit) els.resultExit.hidden = true;
-        resultTimer = window.setTimeout(function () {
-          resultTimer = null;
-          if (resultDialog.open) exitAfterFailure();
-        }, 4200);
+        ui.closeModal(dialog);
       }
-    }
-
-    ui.openModal(resultDialog);
-    window.setTimeout(function () {
-      if (!resultDialog.open || !els.resultPrimary || els.resultPrimary.hidden) return;
-      els.resultPrimary.focus({ preventScroll: true });
-    }, 40);
-  }
-
-  function chooseWordAfterSuccess() {
-    closeResultDialog();
-    openWordStep();
-  }
-
-  function exitAfterFailure() {
-    closeResultDialog();
-    ui.closeModal(dialog);
-  }
-
-  function handleResultPrimary() {
-    const mode = view.resultMode;
-    if (!mode) return;
-    if (mode === 'success') {
-      chooseWordAfterSuccess();
       return;
     }
-    closeResultDialog();
-    if (remainingCharges() >= REVEAL_COST) {
-      if (!startNewQuestion()) ui.closeModal(dialog);
-    } else {
-      ui.closeModal(dialog);
+
+    if (mode === 'recharge-success') {
+      closeResultDialog();
+      if (remainingCharges() >= REVEAL_COST) {
+        if (!startNormalQuestion()) ui.closeModal(dialog);
+      } else {
+        ui.closeModal(dialog);
+      }
+      return;
+    }
+
+    if (mode === 'recharge-failure') {
+      closeResultDialog();
+      if (rechargeQuestionsAvailable()) {
+        if (!startRechargeQuestion()) ui.closeModal(dialog);
+      } else {
+        ui.closeModal(dialog);
+      }
     }
   }
 
@@ -975,6 +1199,7 @@ function initOracle() {
     if (!els.confirm || view.checking || !view.trivia || !view.selectedKey) return;
 
     const trivia = view.trivia;
+    const mode = view.mode;
     const answerKey = view.selectedKey;
     const selected = $('.trivia-option.is-selected', els.options);
     if (!selected) return;
@@ -1010,22 +1235,20 @@ function initOracle() {
 
     if (valid) {
       setFeedback(trivia.successMessage || ('El Palantír asiente: «' + optionText + '».'), 'success');
-      showResult('success', trivia, optionText);
+      if (mode === 'recharge') {
+        const granted = grantOracleCharge('question');
+        showResult('recharge-success', trivia, optionText, null, { granted: granted });
+      } else {
+        const revealed = revealRandomWords();
+        showResult('success', trivia, optionText, revealed);
+      }
     } else {
       setFeedback(trivia.failureMessage || 'El Palantír niega con la cabeza: esa no es la respuesta.', 'error');
-      showResult('failure', trivia, optionText);
+      showResult(mode === 'recharge' ? 'recharge-failure' : 'failure', trivia, optionText);
     }
   }
 
   /* Eventos del modal. */
-  if (els.words) {
-    els.words.addEventListener('click', function (event) {
-      const button = event.target.closest ? event.target.closest('.oracle-word') : null;
-      if (!button) return;
-      revealWord(Number(button.dataset.wordIndex));
-    });
-  }
-
   if (els.options) {
     els.options.addEventListener('click', function (event) {
       const button = event.target.closest ? event.target.closest('.trivia-option') : null;
@@ -1037,11 +1260,10 @@ function initOracle() {
 
   if (resultDialog) {
     if (els.resultPrimary) els.resultPrimary.addEventListener('click', handleResultPrimary);
-    if (els.resultExit) els.resultExit.addEventListener('click', exitAfterFailure);
+    if (els.resultExit) els.resultExit.addEventListener('click', exitResult);
     resultDialog.addEventListener('cancel', function (event) {
       event.preventDefault();
-      if (view.resultMode === 'success') chooseWordAfterSuccess();
-      else exitAfterFailure();
+      exitResult();
     });
     resultDialog.addEventListener('close', function () {
       clearResultTimer();
@@ -1051,10 +1273,10 @@ function initOracle() {
   dialog.addEventListener('close', function () {
     const pending = Boolean(state.pendingTriviaId && findTriviaById(state.pendingTriviaId));
     view.trivia = null;
-    view.wordIndex = null;
     view.selectedKey = null;
     view.checking = false;
     view.resultMode = null;
+    view.mode = 'normal';
 
     if (currentScreen !== PLAYING) return;
     if (pending) {
@@ -1075,7 +1297,7 @@ function initOracle() {
       const pending = findTriviaById(state.pendingTriviaId);
       if (pending) {
         ui.openModal(dialog);
-        presentTrivia(pending, false);
+        presentTrivia(pending, { mode: 'normal', consume: false });
         return;
       }
       if (state.pendingTriviaId) {
@@ -1084,16 +1306,23 @@ function initOracle() {
       }
 
       if (remainingCharges() < REVEAL_COST) {
+        if (rechargeQuestionsAvailable() && startRechargeQuestion()) {
+          ui.openModal(dialog);
+          return;
+        }
         toastNoCharges();
         return;
       }
-      const unsolved = models.filter(function (word) { return word.answer && !isSolved(word.index); });
-      if (!unsolved.length) {
+
+      if (!unsolvedWordGroups().length) {
         ui.toast('No quedan palabras por revelar.', { tone: 'info' });
         return;
       }
 
-      if (!startNewQuestion()) return;
+      if (!startNormalQuestion()) {
+        ui.toast('No hay preguntas del Palantír configuradas.', { tone: 'warn' });
+        return;
+      }
       ui.openModal(dialog);
     }
   };
@@ -1142,11 +1371,12 @@ function completeGame() {
 
 function shareResult() {
   const elapsed = startedAt ? Date.now() - startedAt : 0;
-  const text = 'He descifrado «' + letterTitle() + '» en ' +
+  const text = 'He descifrado la carta en Tengwar en ' +
     formatDuration(elapsed) + '.';
+  const title = 'Tengwar · Minijuego de descifrado';
 
   if (window.navigator && typeof window.navigator.share === 'function') {
-    window.navigator.share({ title: letterTitle(), text: text }).catch(function () {
+    window.navigator.share({ title: title, text: text }).catch(function () {
       /* el usuario canceló el diálogo */
     });
     return;
@@ -1184,7 +1414,7 @@ function restart() {
   ui.closeModal('modal-tutorial');
   ui.resetTranscriptor();
   resetSealForm();
-  ui.setSealError(false, 'Seis cifras guardan la Puerta Oeste.');
+  ui.setSealError(false, 'Seis cifras guardan el sello.');
   ui.setSheet(false);
 
   currentScreen = LOCKED;
@@ -1219,45 +1449,61 @@ function showContextHelp() {
   const oracleResult = $('#modal-oracle-result');
   if (oracleResult && oracleResult.open) {
     const resultTitle = $('#oracle-result-title');
-    const wrong = resultTitle && /incorrecta/i.test(resultTitle.textContent);
+    const heading = resultTitle ? resultTitle.textContent : '';
+    const wrong = /incorrecta/i.test(heading);
+    const recovered = /recuperada/i.test(heading);
+    const revealed = /descifrada/i.test(heading);
+
+    if (revealed) {
+      present('Palabras descifradas', 'Has acertado la pregunta y el Palantír ha revelado entre 1 y 3 palabras al azar.', [
+        'Cada palabra muestra su inscripción en Tengwar y su lectura en español.',
+        'Si la palabra aparecía varias veces en la carta, todas sus apariciones quedan descifradas.',
+        'Pulsa «Sí, usar otra pista» para responder otra pregunta (gastando otra pista) o «No, volver a la carta» para salir.',
+        'Si ya no quedan pistas, puedes conseguir otra respondiendo una pregunta de recarga.'
+      ]);
+      return;
+    }
+
+    if (recovered) {
+      present('Pista recuperada', 'Has respondido bien la pregunta de recarga y has ganado una pista sin gastar ninguna.', [
+        'Pulsa «Usar mi pista» para gastarla en una pregunta normal del Palantír.',
+        'Esa pregunta revelará entre 1 y 3 palabras aleatorias si aciertas.',
+        'Si eliges «Volver a la carta», la pista queda guardada para cuando quieras usarla.'
+      ]);
+      return;
+    }
+
     present('Resultado de la pregunta', wrong
       ? 'La respuesta no era correcta y la pista ya se consumió al mostrarse la pregunta.'
-      : 'La respuesta es correcta; la pista ya se consumió y ahora puedes elegir una palabra.', wrong ? [
+      : 'La respuesta es correcta.', wrong ? [
         'Si aún te quedan pistas, elige «Otra oportunidad de pista» para gastar otra y recibir una pregunta nueva.',
-        'Si eliges «Salir», el Palantír se cierra sin revelar ninguna palabra.',
-        'Si no queda ninguna pista, el aviso se cierra solo y vuelves a la carta.'
+        'Si no te quedan pistas, «Conseguir una pista» abre una pregunta de recarga distinta que no gasta pistas.',
+        'Si eliges «Salir» o «Volver a la carta», el Palantír se cierra sin revelar palabras.'
       ] : [
-        'Pulsa «Elegir palabra» para ver las palabras pendientes.',
-        'Elige la palabra que quieras revelar; no cuesta ninguna pista adicional.',
-        'La palabra se completará sola y quedará marcada como resuelta.'
+        'El Palantír revela entre 1 y 3 palabras al azar que aún estaban sin descifrar.',
+        'Puedes usar otra pista de pregunta o volver a la carta.'
       ]);
     return;
   }
 
   const oracleDialog = $('#modal-oracle');
   if (oracleDialog && oracleDialog.open) {
-    const triviaStep = $('#oracle-step-trivia');
-    if (triviaStep && !triviaStep.hidden) {
-      present('Ayuda con la pregunta', 'Cada pregunta del Palantír consume una pista en cuanto se muestra. Si cierras el Palantír sin responder, la misma pregunta seguirá pendiente al volver.', [
-        'Selecciona una de las opciones y pulsa «Responder».',
-        'Si fallas, la pista queda gastada y se abre una ventana con el resultado: podrás gastar otra pista para una pregunta nueva o salir.',
-        'Si aciertas, se abre una ventana de acierto y después eliges qué palabra revelar.'
+    const chosen = $('#oracle-chosen');
+    const isRecharge = chosen && /recarga/i.test(chosen.textContent);
+    if (isRecharge) {
+      present('Pregunta de recarga', 'Respondes una pregunta de recarga porque no te quedan pistas. Esta pregunta no gasta pistas: si aciertas, ganas una.', [
+        'Selecciona una de las cuatro opciones y pulsa «Responder».',
+        'Si aciertas, podrás usar la pista recuperada en una pregunta normal del Palantír.',
+        'Si fallas, no pierdes nada y puedes intentarlo con otra pregunta de recarga o salir.'
       ]);
       return;
     }
 
-    const choices = $('#oracle-words');
-    const available = choices ? choices.querySelectorAll('.oracle-word').length : 0;
-    present('Elige qué palabra revelar', available
-      ? 'Has acertado la pregunta: elige ahora la palabra que el Palantír completará.'
-      : 'No hay palabras pendientes para elegir en este momento.', available ? [
-        'Elige una palabra pendiente de la lista. Verás cuántas letras tiene; si indica «carta física», consulta la carta impresa.',
-        'La palabra se completa sola y cuenta como resuelta, sin coste adicional.',
-        'Si prefieres no revelar ninguna, pulsa «Ahora no».'
-      ] : [
-        'Cierra el Palantír y continúa con las palabras que quedan en la carta.',
-        'Si ya descifraste todas, el juego mostrará el mensaje completo.'
-      ]);
+    present('Ayuda con la pregunta', 'Cada pregunta del Palantír consume una pista en cuanto se muestra. Si cierras el Palantír sin responder, la misma pregunta seguirá pendiente al volver.', [
+      'Selecciona una de las opciones y pulsa «Responder».',
+      'Si fallas, la pista queda gastada y se abre una ventana con el resultado: podrás gastar otra pista para una pregunta nueva, conseguir una respondiendo una pregunta de recarga o salir.',
+      'Si aciertas, el Palantír revela entre 1 y 3 palabras aleatorias al azar y te muestra su Tengwar y su lectura en español.'
+    ]);
     return;
   }
 
@@ -1288,7 +1534,7 @@ function showContextHelp() {
     present('Ayuda con el glosario', 'El glosario relaciona cada Tengwar con su nombre y una equivalencia orientativa en español.', [
       'Usa el buscador para probar una letra española o el nombre de un signo.',
       'Compara la forma Tengwar de la tabla con la palabra de la carta.',
-      'Cierra el panel con la «×», con el botón «Glosario» o tocando fuera; después continúa en las casillas de la carta.'
+      'Cierra el panel con la «×», con el botón del glosario o tocando fuera; después continúa en las casillas de la carta.'
     ]);
     return;
   }
@@ -1324,7 +1570,7 @@ function showContextHelp() {
           'Al completar la palabra se comprobará automáticamente. Si aparece un error, revisa y cambia las letras.'
         ];
     if (!hasWrong && activeBox) steps.unshift('La casilla activa es la ' + (activeIndex + 1) + ' de ' + boxes.length + '.');
-    steps.push('Si necesitas una equivalencia, abre el «Glosario» en la barra superior. El Palantír es opcional; el número de pistas disponibles aparece en su botón.');
+    steps.push('Si necesitas una equivalencia, abre el glosario con su icono en la cabecera. El Palantír es opcional; el número de pistas disponibles aparece en su botón.');
     present('Sigue con la palabra ' + wordNumber, description, steps);
     return;
   }
@@ -1333,14 +1579,15 @@ function showContextHelp() {
   const rechargeMethods = [];
   if (WORD_RECHARGE_ENABLED) rechargeMethods.push(WORDS_PER_CHARGE + (WORDS_PER_CHARGE === 1 ? ' palabra correcta' : ' palabras correctas'));
   if (IDLE_RECHARGE_ENABLED) rechargeMethods.push((IDLE_CHARGE_MS / 1000) + ' segundos');
+  if (rechargeQuestionsAvailable()) rechargeMethods.push('respondiendo una pregunta de recarga');
   const palantirStep = charges > 0
-    ? 'Tienes ' + charges + (charges === 1 ? ' pista del Palantír disponible.' : ' pistas del Palantír disponibles.') + ' Responde una pregunta y, si aciertas, elige la palabra que quieres revelar.'
+    ? 'Tienes ' + charges + (charges === 1 ? ' pista del Palantir disponible.' : ' pistas del Palantir disponibles.') + ' Responde una pregunta y, si aciertas, el Palantír revelará entre 1 y 3 palabras al azar.'
     : (rechargeMethods.length
-      ? 'No tienes pistas disponibles. Recupera una con ' + rechargeMethods.join(' o ') + '.'
+      ? 'No tienes pistas disponibles. Recupera una con ' + rechargeMethods.join(', o ') + '.'
       : 'No tienes pistas disponibles y las recargas están desactivadas en settings.js.');
   present('Continúa descifrando', 'Llevas ' + solvedCount() + ' de ' + totalWords() + ' palabras resueltas.', [
-    'Escribe en español la lectura de cada palabra Tengwar, una letra por casilla; las casillas se validan al completarse.',
-    'Abre el «Glosario» de la barra superior si necesitas buscar un signo; el botón «Palantír» está siempre a mano al hacer scroll.',
+    'Escribe en español la lectura de cada palabra Tengwar, una letra por casilla; las casillas se validan al completarse y las palabras repetidas se descifran a la vez.',
+    'Abre el glosario con su icono en la cabecera si necesitas buscar un signo; el botón del Palantir está siempre visible arriba.',
     palantirStep
   ]);
 }
@@ -1466,6 +1713,17 @@ async function restore() {
     ui.setWordSolved(index, { status: 'Descifrada' });
   }
 
+  /* Propaga las palabras guardadas a todas sus apariciones repetidas. */
+  Object.keys(clean).forEach(function (key) {
+    const index = Number(key);
+    equivalentWordIndexes(index).forEach(function (sibling) {
+      if (clean[String(sibling)] || !models[sibling] || !models[sibling].answer) return;
+      clean[String(sibling)] = models[sibling].answer;
+      ui.fillWord(sibling, clean[String(sibling)]);
+      ui.setWordSolved(sibling, { status: 'Descifrada' });
+    });
+  });
+
   const changed = JSON.stringify(clean) !== JSON.stringify(state.solvedWords);
   state.solvedWords = clean;
   if (changed && !verifyFailed) save();
@@ -1497,6 +1755,7 @@ async function init() {
     onWordComplete: handleWordComplete
   });
   triviaQuestions = await prepareTriviaQuestions();
+  rechargeQuestions = await prepareRechargeQuestions();
   initSeal();
   initOracle();
   initGame();
@@ -1522,5 +1781,7 @@ window.TC.app = {
   get state() { return state; },
   get screen() { return currentScreen; },
   get models() { return models.slice(); },
-  get streak() { return streak; }
+  get streak() { return streak; },
+  get triviaQuestions() { return triviaQuestions.slice(); },
+  get rechargeQuestions() { return rechargeQuestions.slice(); }
 };

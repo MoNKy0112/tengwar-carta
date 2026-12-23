@@ -495,8 +495,12 @@
     const safe = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
 
     if (fill) fill.style.width = safe + '%';
-    if (value) value.textContent = safe + '%';
-    if (track) track.setAttribute('aria-valuenow', String(safe));
+    if (value) value.textContent = String(safe);
+    if (track) {
+      track.setAttribute('aria-valuenow', String(safe));
+      track.setAttribute('aria-valuetext', safe + '% descifrado');
+      track.setAttribute('title', safe + '% descifrado');
+    }
   }
 
   /**
@@ -1228,6 +1232,9 @@
     revealInput: revealInput,
     initViewportReveal: initViewportReveal,
     toTengwarClusters: toTengwarClusters,
+    createTengwarWord: function (text, punctuation) {
+      return buildTengwarWord(toTengwarClusters(text), punctuation || '');
+    },
     initTranscriptor: initTranscriptor,
     resetTranscriptor: resetTranscriptor,
     fillWord: fillWord,

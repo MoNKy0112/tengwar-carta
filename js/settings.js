@@ -21,6 +21,10 @@
         intervalSeconds: 60,
         amount: 1
       },
+      rechargeByQuestion: {
+        enabled: true,
+        amount: 1
+      },
       repeatQuestionsAfterAllUsed: true
     },
     ui: {

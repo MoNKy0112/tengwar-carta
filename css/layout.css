@@ -148,8 +148,67 @@
 .topbar__actions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
   flex: none;
+}
+
+.topbar__game {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+body:not([data-view="playing"]) .topbar__game {
+  display: none;
+}
+
+.progress--header {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  padding: 0 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: rgba(11, 19, 43, 0.4);
+  cursor: default;
+}
+
+.progress--header .progress__value {
+  font-size: 1.02rem;
+  line-height: 1;
+}
+
+.topbar__glossary[aria-expanded="true"] {
+  border-color: var(--gold);
+  background: rgba(212, 175, 55, 0.15);
+  color: var(--gold-pale);
+  box-shadow: var(--glow-gold);
+}
+
+.btn--header {
+  min-height: 2.5rem;
+  height: 2.5rem;
+  gap: 0.42rem;
+  padding: 0 0.62rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+}
+
+.btn--header svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.btn--oracle.btn--header {
+  padding-inline: 0.72rem 0.5rem;
+}
+
+.btn--header .badge {
+  min-width: 1.4rem;
+  height: 1.4rem;
+  padding: 0 0.28rem;
+  font-size: 0.68rem;
 }
 
 body[data-view="locked"] #btn-restart {
@@ -295,11 +354,12 @@ body[data-view="completed"] #btn-restart {
   min-width: 0;
 }
 
-/* Barra fija del juego: permanece pegada bajo la barra superior al hacer scroll */
-.game-sticky {
+/* Anclaje fijo bajo la cabecera para el glosario desplegable */
+.game-dock {
   position: sticky;
   top: var(--topbar-h);
   z-index: var(--z-gamebar);
+  height: 0;
 }
 
 .letter-toolbar {
@@ -607,7 +667,7 @@ body[data-view="completed"] #btn-restart {
    -------------------------------------------------------------------------- */
 .dictionary {
   position: absolute;
-  top: calc(100% + 0.45rem);
+  top: 0.45rem;
   left: 0;
   right: 0;
   z-index: 1;
@@ -619,7 +679,7 @@ body[data-view="completed"] #btn-restart {
     "table table"
     "empty empty";
   gap: 0.6rem 1rem;
-  max-height: min(calc(100dvh - var(--topbar-h) - 8.5rem), 35rem);
+  max-height: min(calc(100dvh - var(--topbar-h) - 5rem), 35rem);
   padding: 0.95rem 1.05rem 1rem;
   overflow: hidden;
   border-color: var(--line-strong);
@@ -815,7 +875,7 @@ body.is-sheet-open .sheet-backdrop {
       "table"
       "empty";
     gap: 0.55rem;
-    max-height: min(calc(100dvh - var(--topbar-h) - 9rem), 35rem);
+    max-height: min(calc(100dvh - var(--topbar-h) - 5rem), 35rem);
     padding: 0.85rem 0.85rem 0.9rem;
   }
 
@@ -850,6 +910,15 @@ body.is-sheet-open .sheet-backdrop {
     --gutter: 1rem;
   }
 
+  .topbar__inner {
+    gap: 0.4rem;
+    padding-inline: 0.75rem;
+  }
+
+  .brand {
+    gap: 0.5rem;
+  }
+
   .brand__sigil {
     width: 2rem;
     height: 2rem;
@@ -860,18 +929,61 @@ body.is-sheet-open .sheet-backdrop {
     letter-spacing: 0.22em;
   }
 
-  .brand__subtitle {
-    font-size: 0.56rem;
-    letter-spacing: 0.1em;
+  body[data-view="playing"] .brand__text {
+    display: none;
   }
 
   .topbar__actions {
-    gap: 0.35rem;
+    gap: 0.3rem;
+  }
+
+  .topbar__game {
+    gap: 0.3rem;
   }
 
   .icon-btn {
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 2.15rem;
+    height: 2.15rem;
+  }
+
+  .icon-btn svg {
+    width: 1.05rem;
+    height: 1.05rem;
+  }
+
+  .progress--header {
+    min-width: 2.15rem;
+    height: 2.15rem;
+    padding: 0 0.3rem;
+  }
+
+  .progress--header .progress__value {
+    font-size: 0.92rem;
+  }
+
+  .btn--header {
+    min-height: 2.15rem;
+    height: 2.15rem;
+    gap: 0.28rem;
+    padding: 0 0.45rem;
+    font-size: 0.62rem;
+    letter-spacing: 0.03em;
+  }
+
+  .btn--oracle.btn--header {
+    padding-inline: 0.5rem 0.38rem;
+  }
+
+  .btn--header svg {
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+
+  .btn--header .badge {
+    min-width: 1.2rem;
+    height: 1.2rem;
+    padding: 0 0.22rem;
+    font-size: 0.62rem;
   }
 
   .view--seal.is-active {
@@ -997,7 +1109,7 @@ body.is-sheet-open .sheet-backdrop {
   }
 
   .dictionary {
-    max-height: calc(100dvh - var(--topbar-h) - 8.75rem);
+    max-height: calc(100dvh - var(--topbar-h) - 4.5rem);
     padding: 0.75rem 0.7rem 0.8rem;
     border-radius: var(--radius-md);
   }
@@ -1708,6 +1820,73 @@ body.is-sheet-open .sheet-backdrop {
   color: var(--gold-soft);
 }
 
+.oracle-result-question {
+  margin-top: 0.9rem;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  font-weight: 500;
+  color: var(--ivory);
+}
+
+.oracle-revealed {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 1rem;
+}
+
+.revealed-word {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "label glyph"
+    "answer glyph"
+    "note note";
+  align-items: center;
+  gap: 0.12rem 0.9rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(212, 175, 55, 0.07);
+}
+
+.revealed-word__label {
+  grid-area: label;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+}
+
+.revealed-word__answer {
+  grid-area: answer;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ivory);
+  overflow-wrap: anywhere;
+}
+
+.revealed-word__glyph {
+  grid-area: glyph;
+  display: grid;
+  place-items: center;
+  min-width: 3rem;
+}
+
+.revealed-word__glyph .tengwar-word {
+  font-size: 2rem;
+}
+
+.revealed-word__note {
+  grid-area: note;
+  margin-top: 0.2rem;
+  font-size: 0.7rem;
+  line-height: 1.4;
+  color: var(--ivory-faint);
+}
+
 .oracle-word__meta {
   font-size: 0.72rem;
   line-height: 1.4;
@@ -1901,8 +2080,12 @@ body.is-sheet-open .sheet-backdrop {
     display: none !important;
   }
 
-  .game-sticky {
+  .game-dock {
     position: static;
+  }
+
+  .dictionary {
+    display: none !important;
   }
 
   .letter-toolbar {

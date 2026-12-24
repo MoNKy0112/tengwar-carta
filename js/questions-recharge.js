@@ -70,12 +70,12 @@
       successMessage: '¡Gandalf! El Palantír recupera su luz.'
     },
     {
-      id: 'recarga-anillo',
-      question: '¿Qué objeto lleva Frodo en «El Señor de los Anillos»?',
-      answers: ['Un anillo', 'Una espada', 'Un amuleto', 'Una corona'],
-      correct: 'Un anillo',
-      failureMessage: 'Piensa en el título de la obra.',
-      successMessage: 'Un anillo, sí.'
-    }
+      id: 'jugador-favorito',
+      question:'¿Cuál es mi jugador retiradode futbol favorito ?',
+      answers: ['Falcao','El pibe','Eden Hazard','Zinedine Zidane'],
+      correct: 'Eden Hazard',
+      failureMessage: 'Taba complejita la verdad',
+      successMessage: ':O no me lo esperaba'
+    },
   ];
 })(window);

@@ -9,7 +9,7 @@
   global.TC.SETTINGS = {
     palantir: {
       startingCharges: 3,
-      maxCharges: 5,
+      maxCharges: 7,
       costPerReveal: 1,
       rechargeByCorrectWords: {
         enabled: true,

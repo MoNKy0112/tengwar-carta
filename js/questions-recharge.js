@@ -2,7 +2,9 @@
    questions-recharge.js — Preguntas para RECARGAR pistas del Palantír
 
    Se usan cuando el jugador no tiene pistas disponibles: responde una de
-   estas preguntas (sin gastar pistas) y, si acierta, recupera una pista.
+   estas preguntas (sin gastar pistas) y, si acierta, recupera 3 pistas.
+   Cada pregunta se usa una sola vez; al acertar comienza un cooldown de
+   3 minutos y, cuando se agotan todas, ya no se puede recargar así.
 
    Duplica la plantilla comentada por cada pregunta. No pongas datos sensibles:
    este archivo se descarga al navegador y las respuestas pueden inspeccionarse.
@@ -76,6 +78,38 @@
       correct: 'Eden Hazard',
       failureMessage: 'Taba complejita la verdad',
       successMessage: ':O no me lo esperaba'
+    },
+    {
+      id: 'recarga-comunidad-anillo',
+      question: '¿Cuántos miembros forman la Comunidad del Anillo?',
+      answers: ['7', '8', '9', '10'],
+      correct: '9',
+      failureMessage: 'Cuenta otra vez: Frodo, Sam, Merry, Pippin, Gandalf, Aragorn, Boromir, Legolas y Gimli.',
+      successMessage: '¡Nueve! La Comunidad queda formada.'
+    },
+    {
+      id: 'recarga-palantir-saruman',
+      question: '¿Cómo se llama la esfera que usa Saruman para ver a lo lejos?',
+      answers: ['Palantír', 'Silmaril', 'Anillo Único', 'Espejo de Galadriel'],
+      correct: 'Palantír',
+      failureMessage: 'No es esa: piensa en la piedra vidente de Saruman.',
+      successMessage: '¡Palantír! Saruman observa a través de ella.'
+    },
+    {
+      id: 'recarga-monte-destino',
+      question: '¿Dónde se destruye el Anillo Único?',
+      answers: ['En el Monte del Destino', 'En Rivendel', 'En Minas Tirith', 'En Isengard'],
+      correct: 'En el Monte del Destino',
+      failureMessage: 'No es ese lugar: el Anillo debe volver al fuego donde fue forjado.',
+      successMessage: '¡En el Monte del Destino, en Mordor!'
+    },
+    {
+      id: 'recarga-gollum',
+      question: '¿Qué criatura guía a Frodo y Sam hasta Mordor?',
+      answers: ['Gollum', 'Faramir', 'Boromir', 'Théoden'],
+      correct: 'Gollum',
+      failureMessage: 'No: esa criatura no los guía hasta Mordor.',
+      successMessage: '¡Gollum! Los guía, aunque no sea de fiar.'
     },
   ];
 })(window);

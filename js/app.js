@@ -41,6 +41,7 @@ const IDLE_CHARGE_AMOUNT = settingInteger(TIME_RECHARGE.amount, 1, 1);
 const IDLE_RECHARGE_ENABLED = TIME_RECHARGE.enabled !== false;
 const QUESTION_RECHARGE_ENABLED = QUESTION_RECHARGE.enabled !== false;
 const QUESTION_CHARGE_AMOUNT = settingInteger(QUESTION_RECHARGE.amount, 1, 1);
+const RECHARGE_COOLDOWN_MS = settingInteger(QUESTION_RECHARGE.cooldownSeconds, 180, 0) * 1000;
 const REPEAT_QUESTIONS = PALANTIR_SETTINGS.repeatQuestionsAfterAllUsed !== false;
 let triviaQuestions = [];
 let rechargeQuestions = [];
@@ -65,6 +66,7 @@ let currentScreen = LOCKED;
 let streak = 0;
 let oracleUses = 0;
 let idleTimer = null;
+let oracleCooldownTimer = null;
 
 /* Verificación de hashes: evita comprobaciones simultáneas de una palabra y
    conserva el último texto escrito mientras la anterior sigue en curso. */
@@ -289,15 +291,53 @@ async function prepareRechargeQuestions() {
   });
 }
 
-function questionPool(bank) {
-  const unused = bank.filter(function (item) {
+function unusedQuestions(bank) {
+  return bank.filter(function (item) {
     return item && item.id && state.usedTriviaIds.indexOf(item.id) === -1;
   });
+}
+
+function questionPool(bank) {
+  const unused = unusedQuestions(bank);
   return unused.length || !REPEAT_QUESTIONS ? unused : bank;
 }
 
-function rechargeQuestionsAvailable() {
-  return QUESTION_RECHARGE_ENABLED && questionPool(rechargeQuestions).length > 0;
+/** Solo preguntas de recarga sin usar: estas nunca se repiten. */
+function rechargeQuestionsLeft() {
+  return unusedQuestions(rechargeQuestions);
+}
+
+function formatRechargeCooldown(milliseconds) {
+  const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
+  const minutes = Math.floor(seconds / 60);
+  return minutes + ':' + String(seconds % 60).padStart(2, '0');
+}
+
+function rechargeWaitLabel() {
+  if (RECHARGE_COOLDOWN_MS <= 0) return '';
+  const seconds = Math.round(RECHARGE_COOLDOWN_MS / 1000);
+  if (seconds % 60 === 0) {
+    const minutes = seconds / 60;
+    return minutes + (minutes === 1 ? ' minuto' : ' minutos');
+  }
+  return formatRechargeCooldown(RECHARGE_COOLDOWN_MS);
+}
+
+function rechargeCooldownRemaining(now) {
+  const until = Number(state.rechargeCooldownUntil) || 0;
+  return Math.max(0, until - (Number.isFinite(now) ? now : Date.now()));
+}
+
+/** 'disabled' | 'exhausted' | 'cooldown' | 'ready' */
+function rechargeStatus(now) {
+  if (!QUESTION_RECHARGE_ENABLED) return 'disabled';
+  if (!rechargeQuestionsLeft().length) return 'exhausted';
+  if (rechargeCooldownRemaining(now) > 0) return 'cooldown';
+  return 'ready';
+}
+
+function rechargeQuestionsAvailable(now) {
+  return rechargeStatus(now) === 'ready';
 }
 
 function totalWords() {
@@ -629,6 +669,8 @@ function updateOracleUI() {
   const count = Math.max(0, Math.floor(Number(state.oracleCharges) || 0));
   const badge = $('#oracle-count');
   const button = $('#oracle-btn');
+  const status = rechargeStatus();
+  const cooldownText = formatRechargeCooldown(rechargeCooldownRemaining());
 
   if (badge) {
     badge.textContent = String(count);
@@ -637,11 +679,19 @@ function updateOracleUI() {
 
   if (button) {
     button.classList.toggle('is-empty', count < REVEAL_COST);
-    const detail = count < REVEAL_COST
-      ? (rechargeQuestionsAvailable()
-        ? 'Sin pistas suficientes; responde una pregunta de recarga para conseguir más'
-        : 'Sin pistas suficientes')
-      : count + (count === 1 ? ' pista disponible' : ' pistas disponibles');
+    let detail;
+    if (count >= REVEAL_COST) {
+      detail = count + (count === 1 ? ' pista disponible' : ' pistas disponibles');
+    } else if (status === 'ready') {
+      detail = 'Sin pistas suficientes; responde una pregunta de recarga para conseguir ' +
+        QUESTION_CHARGE_AMOUNT + (QUESTION_CHARGE_AMOUNT === 1 ? ' pista' : ' pistas');
+    } else if (status === 'cooldown') {
+      detail = 'Sin pistas suficientes; otra pregunta de recarga estará disponible en ' + cooldownText;
+    } else if (status === 'exhausted') {
+      detail = 'Sin pistas suficientes; ya no quedan preguntas de recarga';
+    } else {
+      detail = 'Sin pistas suficientes';
+    }
     button.setAttribute('aria-label', 'Consultar el Palantir. ' + detail);
   }
 
@@ -655,8 +705,13 @@ function updateOracleUI() {
       const seconds = IDLE_CHARGE_MS / 1000;
       rules.push('+' + IDLE_CHARGE_AMOUNT + ' cada ' + seconds + ' s');
     }
-    if (rechargeQuestionsAvailable()) {
-      rules.push('+' + QUESTION_CHARGE_AMOUNT + ' respondiendo preguntas de recarga');
+    if (status === 'ready') {
+      const wait = rechargeWaitLabel();
+      rules.push('+' + QUESTION_CHARGE_AMOUNT + ' por pregunta de recarga (' +
+        (wait ? 'espera de ' + wait + ' entre respuestas; ' : '') +
+        'quedan ' + rechargeQuestionsLeft().length + ')');
+    } else if (status === 'cooldown') {
+      rules.push('+' + QUESTION_CHARGE_AMOUNT + ' por pregunta de recarga (disponible en ' + cooldownText + ')');
     }
     const joined = rules.length > 1
       ? rules.slice(0, -1).join(', ') + ' o ' + rules[rules.length - 1]
@@ -665,6 +720,26 @@ function updateOracleUI() {
       ? 'El Palantir recarga pistas ' + joined + '. Máximo: ' + MAX_PALANTIR_CHARGES + '.'
       : 'Las recargas del Palantir están desactivadas.';
   }
+
+  scheduleOracleCooldownTimer();
+}
+
+function stopOracleCooldownTimer() {
+  if (oracleCooldownTimer !== null) {
+    window.clearTimeout(oracleCooldownTimer);
+    oracleCooldownTimer = null;
+  }
+}
+
+function scheduleOracleCooldownTimer() {
+  stopOracleCooldownTimer();
+  const remaining = rechargeCooldownRemaining();
+  if (remaining <= 0 || currentScreen !== PLAYING) return;
+  oracleCooldownTimer = window.setTimeout(function () {
+    oracleCooldownTimer = null;
+    if (currentScreen !== PLAYING) return;
+    updateOracleUI();
+  }, Math.min(1000, remaining));
 }
 
 function grantOracleCharge(reason) {
@@ -745,10 +820,24 @@ function initOracle() {
     resultMode: null,
     completionPending: false
   };
-  let resultTimer = null;
 
   function remainingCharges() {
     return Math.max(0, Math.floor(Number(state.oracleCharges) || 0));
+  }
+
+  function rechargeOfferQuestion() {
+    return '¿Quieres responder una pregunta de recarga para conseguir ' + QUESTION_CHARGE_AMOUNT +
+      (QUESTION_CHARGE_AMOUNT === 1 ? ' pista?' : ' pistas?');
+  }
+
+  function rechargeUnavailableText(base) {
+    const status = rechargeStatus();
+    if (status === 'cooldown') {
+      return base + ' Podrás volver a recargar respondiendo una pregunta en ' +
+        formatRechargeCooldown(rechargeCooldownRemaining()) + '.';
+    }
+    if (status === 'exhausted') return base + ' Ya no quedan preguntas de recarga.';
+    return base;
   }
 
   function findTriviaById(id) {
@@ -759,8 +848,9 @@ function initOracle() {
     }) || null;
   }
 
-  function pickFromBank(bank) {
-    const pool = questionPool(bank);
+  function pickFromBank(bank, options) {
+    const opts = options || {};
+    const pool = opts.allowRepeat === false ? unusedQuestions(bank) : questionPool(bank);
     if (!pool.length) return null;
     return pool[Math.floor(Math.random() * pool.length)];
   }
@@ -774,7 +864,7 @@ function initOracle() {
   function updateChosen() {
     if (!els.chosen) return;
     if (view.mode === 'recharge') {
-      els.chosen.textContent = 'Pregunta de recarga · sin coste';
+      els.chosen.textContent = 'Pregunta de recarga · sin coste · no se repite';
       return;
     }
     const left = remainingCharges();
@@ -786,9 +876,15 @@ function initOracle() {
   function showTriviaStep() {
     if (els.stepTrivia) els.stepTrivia.hidden = false;
     if (view.mode === 'recharge') {
+      const amount = QUESTION_CHARGE_AMOUNT;
+      const wait = rechargeWaitLabel();
       if (els.eyebrow) els.eyebrow.textContent = 'El Palantír se recarga';
-      if (els.title) els.title.textContent = 'Consigue una pista';
-      if (els.lede) els.lede.textContent = 'Responde esta pregunta para recuperar una pista. No gasta ninguna pista.';
+      if (els.title) els.title.textContent = 'Consigue ' + amount + (amount === 1 ? ' pista' : ' pistas');
+      if (els.lede) {
+        els.lede.textContent = 'Responde esta pregunta para recuperar ' + amount +
+          (amount === 1 ? ' pista' : ' pistas') + '. No gasta ninguna pista y la pregunta no se repetirá.' +
+          (wait ? ' Si aciertas, la recarga por pregunta tendrá una espera de ' + wait + '.' : '');
+      }
     } else {
       if (els.eyebrow) els.eyebrow.textContent = 'El Palantír pregunta';
       if (els.title) els.title.textContent = 'Responde la pregunta';
@@ -854,13 +950,6 @@ function initOracle() {
     setFeedback('Elige una respuesta y pulsa «Responder».', 'neutral');
   }
 
-  function clearResultTimer() {
-    if (resultTimer !== null) {
-      window.clearTimeout(resultTimer);
-      resultTimer = null;
-    }
-  }
-
   function clearRevealed() {
     if (els.resultRevealed) {
       els.resultRevealed.textContent = '';
@@ -910,11 +999,11 @@ function initOracle() {
     els.resultRevealed.hidden = false;
   }
 
-  /** Muestra una pregunta y consume la pista si es nueva. La pregunta normal
-   *  queda pendiente en el guardado hasta que se responde, para que no se pueda saltar. */
+  /** Muestra una pregunta normal y consume la pista si es nueva. La normal
+   *  queda pendiente en el guardado hasta que se responde, para que no se pueda saltar.
+   *  La de recarga se marca como usada al responderla (acierte o falle). */
   function presentTrivia(trivia, options) {
     const opts = options || {};
-    clearResultTimer();
     view.mode = opts.mode === 'recharge' ? 'recharge' : 'normal';
     view.trivia = trivia;
     view.resultMode = null;
@@ -925,8 +1014,10 @@ function initOracle() {
       state.oracleCharges = Math.max(0, remainingCharges() - REVEAL_COST);
       oracleUses += 1;
     }
-    if (trivia && trivia.id && state.usedTriviaIds.indexOf(trivia.id) === -1) state.usedTriviaIds.push(trivia.id);
-    if (view.mode === 'normal') state.pendingTriviaId = trivia.id;
+    if (view.mode === 'normal') {
+      if (trivia && trivia.id && state.usedTriviaIds.indexOf(trivia.id) === -1) state.usedTriviaIds.push(trivia.id);
+      state.pendingTriviaId = trivia.id;
+    }
     save();
     updateOracleUI();
 
@@ -936,15 +1027,25 @@ function initOracle() {
   }
 
   function toastNoCharges() {
+    const status = rechargeStatus();
     const recovery = [];
     if (WORD_RECHARGE_ENABLED) recovery.push(WORDS_PER_CHARGE + ' palabras correctas');
     if (IDLE_RECHARGE_ENABLED) recovery.push((IDLE_CHARGE_MS / 1000) + ' s de espera');
-    ui.toast(
-      recovery.length
-        ? 'El Palantír necesita ' + REVEAL_COST + (REVEAL_COST === 1 ? ' pista. Recupérala con ' : ' pistas. Recupéralas con ') + recovery.join(' o ') + '.'
-        : 'No hay pistas disponibles y no hay preguntas de recarga configuradas.',
-      { tone: 'warn', duration: 4400 }
-    );
+    let message;
+    if (status === 'cooldown') {
+      message = 'El Palantír se recarga: podrás responder otra pregunta de recarga en ' +
+        formatRechargeCooldown(rechargeCooldownRemaining()) + '.';
+      if (recovery.length) message += ' Mientras tanto, recupera pistas con ' + recovery.join(' o ') + '.';
+    } else if (status === 'exhausted') {
+      message = 'Ya no quedan preguntas de recarga.';
+      if (recovery.length) message += ' Recupera pistas con ' + recovery.join(' o ') + '.';
+    } else if (recovery.length) {
+      message = 'El Palantír necesita ' + REVEAL_COST + (REVEAL_COST === 1 ? ' pista. Recupérala con ' : ' pistas. Recupéralas con ') +
+        recovery.join(' o ') + '.';
+    } else {
+      message = 'No hay pistas disponibles y no hay preguntas de recarga configuradas.';
+    }
+    ui.toast(message, { tone: 'warn', duration: 5200 });
   }
 
   function startNormalQuestion() {
@@ -956,14 +1057,14 @@ function initOracle() {
   }
 
   function startRechargeQuestion() {
-    const trivia = pickFromBank(rechargeQuestions);
+    if (!rechargeQuestionsAvailable()) return false;
+    const trivia = pickFromBank(rechargeQuestions, { allowRepeat: false });
     if (!trivia) return false;
     presentTrivia(trivia, { mode: 'recharge', consume: false });
     return true;
   }
 
   function closeResultDialog() {
-    clearResultTimer();
     if (resultDialog && resultDialog.open) ui.closeModal(resultDialog);
     view.resultMode = null;
   }
@@ -1021,7 +1122,6 @@ function initOracle() {
   function showResult(mode, trivia, optionText, revealed, extra) {
     if (!resultDialog) return;
 
-    clearResultTimer();
     clearRevealed();
     view.resultMode = mode;
     const left = remainingCharges();
@@ -1063,11 +1163,11 @@ function initOracle() {
         primaryText = 'Sí, usar otra pista';
         exitText = 'No, volver a la carta';
       } else if (rechargeQuestionsAvailable()) {
-        questionText = 'No te quedan pistas. ¿Quieres responder una pregunta de recarga para conseguir otra?';
-        primaryText = 'Conseguir otra pista';
+        questionText = 'No te quedan pistas. ' + rechargeOfferQuestion();
+        primaryText = 'Conseguir ' + QUESTION_CHARGE_AMOUNT + (QUESTION_CHARGE_AMOUNT === 1 ? ' pista' : ' pistas');
         exitText = 'No, volver a la carta';
       } else {
-        questionText = 'No te quedan pistas.';
+        questionText = rechargeUnavailableText('No te quedan pistas.');
         primaryText = 'Volver a la carta';
         exitVisible = false;
       }
@@ -1083,34 +1183,41 @@ function initOracle() {
         primaryText = 'Otra oportunidad de pista';
         exitText = 'Salir';
       } else if (rechargeQuestionsAvailable()) {
-        questionText = 'No quedan pistas. ¿Quieres responder una pregunta de recarga para conseguir una?';
-        primaryText = 'Conseguir una pista';
+        questionText = 'No quedan pistas. ' + rechargeOfferQuestion();
+        primaryText = 'Conseguir ' + QUESTION_CHARGE_AMOUNT + (QUESTION_CHARGE_AMOUNT === 1 ? ' pista' : ' pistas');
         exitText = 'Salir';
       } else {
-        questionText = 'No quedan pistas: el Palantír se apaga.';
+        questionText = rechargeUnavailableText('No quedan pistas: el Palantír se apaga.');
         primaryText = 'Volver a la carta';
         exitVisible = false;
-        resultTimer = window.setTimeout(function () {
-          resultTimer = null;
-          if (resultDialog.open) exitResult();
-        }, 4200);
       }
     } else if (mode === 'recharge-success') {
       const granted = Math.max(0, Math.floor(Number(extraData.granted) || 0));
+      const suffix = granted === 1 ? ' pista' : ' pistas';
       eyebrowText = 'El Palantír se recarga';
-      titleText = 'Pista recuperada';
+      titleText = granted > 0 ? granted + suffix + ' recuperada' + (granted === 1 ? '' : 's') : 'Sin pistas recuperadas';
       messageText = trivia.successMessage || ('El Palantír asiente: «' + optionText + '» es la respuesta.');
       messageTone = 'success';
 
+      let cooldownNote = '';
+      if (granted > 0) {
+        if (rechargeStatus() === 'exhausted') {
+          cooldownNote = ' Ya no quedan más preguntas de recarga.';
+        } else if (rechargeCooldownRemaining() > 0) {
+          cooldownNote = ' Podrás volver a recargar respondiendo otra pregunta en ' +
+            formatRechargeCooldown(rechargeCooldownRemaining()) + '.';
+        }
+      }
+
       if (granted > 0 && left >= REVEAL_COST) {
-        questionText = 'Has recuperado ' + granted + (granted === 1 ? ' pista' : ' pistas') +
-          '. ¿Quieres usarla en una pregunta del Palantír?';
-        primaryText = 'Usar mi pista';
+        questionText = 'Has recuperado ' + granted + suffix + '.' + cooldownNote + ' ¿Quieres usar ' +
+          (granted === 1 ? 'tu pista' : 'tus pistas') + ' en una pregunta del Palantír?';
+        primaryText = granted === 1 ? 'Usar mi pista' : 'Usar mis pistas';
         exitText = 'Volver a la carta';
       } else {
         questionText = granted > 0
-          ? 'Has recuperado ' + granted + (granted === 1 ? ' pista' : ' pistas') + '.'
-          : 'No se pudo recuperar ninguna pista.';
+          ? 'Has recuperado ' + granted + suffix + '.' + cooldownNote
+          : 'No se pudo recuperar ninguna pista.' + cooldownNote;
         primaryText = 'Volver a la carta';
         exitVisible = false;
       }
@@ -1125,7 +1232,7 @@ function initOracle() {
         primaryText = 'Otra pregunta de recarga';
         exitText = 'Salir';
       } else {
-        questionText = 'No se recuperó ninguna pista y no quedan preguntas de recarga.';
+        questionText = rechargeUnavailableText('No se recuperó ninguna pista.');
         primaryText = 'Volver a la carta';
         exitVisible = false;
       }
@@ -1250,6 +1357,12 @@ function initOracle() {
     if (els.confirm) els.confirm.disabled = true;
 
     if (state.pendingTriviaId === trivia.id) state.pendingTriviaId = null;
+    if (mode === 'recharge' && trivia.id && state.usedTriviaIds.indexOf(trivia.id) === -1) {
+      state.usedTriviaIds.push(trivia.id);
+    }
+    if (valid && mode === 'recharge' && RECHARGE_COOLDOWN_MS > 0) {
+      state.rechargeCooldownUntil = Date.now() + RECHARGE_COOLDOWN_MS;
+    }
     save();
     updateOracleUI();
 
@@ -1284,9 +1397,6 @@ function initOracle() {
     resultDialog.addEventListener('cancel', function (event) {
       event.preventDefault();
       exitResult();
-    });
-    resultDialog.addEventListener('close', function () {
-      clearResultTimer();
     });
   }
 
@@ -1377,6 +1487,7 @@ function completeGame() {
   if (currentScreen === COMPLETED) return;
 
   stopIdleTimer();
+  stopOracleCooldownTimer();
   gameEpoch += 1;
   latestChecks.clear();
   currentScreen = COMPLETED;
@@ -1418,6 +1529,7 @@ function shareResult() {
 
 function restart() {
   stopIdleTimer();
+  stopOracleCooldownTimer();
   gameEpoch += 1;
   latestChecks.clear();
 
@@ -1479,16 +1591,17 @@ function showContextHelp() {
         'Cada palabra muestra su inscripción en Tengwar y su lectura en español.',
         'Si la palabra aparecía varias veces en la carta, todas sus apariciones quedan descifradas.',
         'Pulsa «Sí, usar otra pista» para responder otra pregunta (gastando otra pista) o «No, volver a la carta» para salir.',
-        'Si ya no quedan pistas, puedes conseguir otra respondiendo una pregunta de recarga.'
+        'Si ya no quedan pistas, puedes conseguir ' + QUESTION_CHARGE_AMOUNT + ' respondiendo una pregunta de recarga (con una espera de ' + (rechargeWaitLabel() || '0 minutos') + ' entre recargas).'
       ]);
       return;
     }
 
     if (recovered) {
-      present('Pista recuperada', 'Has respondido bien la pregunta de recarga y has ganado una pista sin gastar ninguna.', [
-        'Pulsa «Usar mi pista» para gastarla en una pregunta normal del Palantír.',
-        'Esa pregunta revelará entre 1 y 3 palabras aleatorias si aciertas.',
-        'Si eliges «Volver a la carta», la pista queda guardada para cuando quieras usarla.'
+      present('Pistas recuperadas', 'Has respondido bien la pregunta de recarga y has ganado ' + QUESTION_CHARGE_AMOUNT + ' pistas sin gastar ninguna.', [
+        'Pulsa «Usar ' + (QUESTION_CHARGE_AMOUNT === 1 ? 'mi pista' : 'mis pistas') + '» para gastarlas en preguntas normales del Palantír.',
+        'Cada pregunta revelará entre 1 y 3 palabras aleatorias si aciertas.',
+        'La pregunta de recarga se descarta y no vuelve a salir; la próxima recarga por pregunta estará disponible tras una espera de ' + (rechargeWaitLabel() || '0 minutos') + '.',
+        'Si eliges «Volver a la carta», las pistas quedan guardadas para cuando quieras usarlas.'
       ]);
       return;
     }
@@ -1497,7 +1610,7 @@ function showContextHelp() {
       ? 'La respuesta no era correcta y la pista ya se consumió al mostrarse la pregunta.'
       : 'La respuesta es correcta.', wrong ? [
         'Si aún te quedan pistas, elige «Otra oportunidad de pista» para gastar otra y recibir una pregunta nueva.',
-        'Si no te quedan pistas, «Conseguir una pista» abre una pregunta de recarga distinta que no gasta pistas.',
+        'Si no te quedan pistas, «Conseguir ' + QUESTION_CHARGE_AMOUNT + ' pistas» abre una pregunta de recarga distinta que no gasta pistas.',
         'Si eliges «Salir» o «Volver a la carta», el Palantír se cierra sin revelar palabras.'
       ] : [
         'El Palantír revela entre 1 y 3 palabras al azar que aún estaban sin descifrar.',
@@ -1511,17 +1624,18 @@ function showContextHelp() {
     const chosen = $('#oracle-chosen');
     const isRecharge = chosen && /recarga/i.test(chosen.textContent);
     if (isRecharge) {
-      present('Pregunta de recarga', 'Respondes una pregunta de recarga porque no te quedan pistas. Esta pregunta no gasta pistas: si aciertas, ganas una.', [
+      present('Pregunta de recarga', 'Respondes una pregunta de recarga porque no te quedan pistas. Esta pregunta no gasta pistas: si aciertas, ganas ' + QUESTION_CHARGE_AMOUNT + ' pistas.', [
         'Selecciona una de las cuatro opciones y pulsa «Responder».',
-        'Si aciertas, podrás usar la pista recuperada en una pregunta normal del Palantír.',
-        'Si fallas, no pierdes nada y puedes intentarlo con otra pregunta de recarga o salir.'
+        'Si aciertas, podrás usar las ' + QUESTION_CHARGE_AMOUNT + ' pistas recuperadas en preguntas normales del Palantír.',
+        'Cada pregunta de recarga se descarta al responderla y no se repite. Si aciertas, comienza una espera de ' + (rechargeWaitLabel() || '0 minutos') + ' antes de poder responder otra; si fallas, puedes intentarlo con otra si quedan.',
+        'Cuando se agoten todas las preguntas de recarga, ya no se podrá recargar pistas por este método.'
       ]);
       return;
     }
 
     present('Ayuda con la pregunta', 'Cada pregunta del Palantír consume una pista en cuanto se muestra. Si cierras el Palantír sin responder, la misma pregunta seguirá pendiente al volver.', [
       'Selecciona una de las opciones y pulsa «Responder».',
-      'Si fallas, la pista queda gastada y se abre una ventana con el resultado: podrás gastar otra pista para una pregunta nueva, conseguir una respondiendo una pregunta de recarga o salir.',
+      'Si fallas, la pista queda gastada y se abre una ventana con el resultado: podrás gastar otra pista para una pregunta nueva, conseguir ' + QUESTION_CHARGE_AMOUNT + ' respondiendo una pregunta de recarga o salir.',
       'Si aciertas, el Palantír revela entre 1 y 3 palabras aleatorias al azar y te muestra su Tengwar y su lectura en español.'
     ]);
     return;
@@ -1599,12 +1713,17 @@ function showContextHelp() {
   const rechargeMethods = [];
   if (WORD_RECHARGE_ENABLED) rechargeMethods.push(WORDS_PER_CHARGE + (WORDS_PER_CHARGE === 1 ? ' palabra correcta' : ' palabras correctas'));
   if (IDLE_RECHARGE_ENABLED) rechargeMethods.push((IDLE_CHARGE_MS / 1000) + ' segundos');
-  if (rechargeQuestionsAvailable()) rechargeMethods.push('respondiendo una pregunta de recarga');
+  const rechargeState = rechargeStatus();
+  if (rechargeState === 'ready') {
+    rechargeMethods.push('respondiendo una pregunta de recarga (+' + QUESTION_CHARGE_AMOUNT + ' pistas, con una espera de ' + (rechargeWaitLabel() || '0 minutos') + ' entre recargas)');
+  } else if (rechargeState === 'cooldown') {
+    rechargeMethods.push('esperando ' + formatRechargeCooldown(rechargeCooldownRemaining()) + ' para responder otra pregunta de recarga (+' + QUESTION_CHARGE_AMOUNT + ' pistas)');
+  }
   const palantirStep = charges > 0
     ? 'Tienes ' + charges + (charges === 1 ? ' pista del Palantir disponible.' : ' pistas del Palantir disponibles.') + ' Responde una pregunta y, si aciertas, el Palantír revelará entre 1 y 3 palabras al azar.'
     : (rechargeMethods.length
-      ? 'No tienes pistas disponibles. Recupera una con ' + rechargeMethods.join(', o ') + '.'
-      : 'No tienes pistas disponibles y las recargas están desactivadas en settings.js.');
+      ? 'No tienes pistas disponibles. Recupera pistas con ' + rechargeMethods.join(', o ') + '.'
+      : 'No tienes pistas disponibles y no quedan recargas disponibles.');
   present('Continúa descifrando', 'Llevas ' + solvedCount() + ' de ' + totalWords() + ' palabras resueltas.', [
     'Escribe en español la lectura de cada palabra Tengwar, una letra por casilla; las casillas se validan al completarse, las tildes son opcionales y las palabras repetidas se descifran a la vez.',
     'Abre el glosario con su icono en la cabecera si necesitas buscar un signo; el botón del Palantir está siempre visible arriba.',

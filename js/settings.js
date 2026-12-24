@@ -23,8 +23,10 @@
       },
       rechargeByQuestion: {
         enabled: true,
-        amount: 1
+        amount: 3,
+        cooldownSeconds: 180
       },
+      /* Solo afecta a las preguntas personales; las de recarga nunca se repiten. */
       repeatQuestionsAfterAllUsed: true
     },
     ui: {

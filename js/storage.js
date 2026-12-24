@@ -6,8 +6,9 @@
        unlocked: boolean,                 // ya superó el código de 6 dígitos
        solvedWords: { [indice]: texto },  // índice de palabra -> texto escrito
        oracleCharges: number,             // estrellas / ayudas disponibles
-       usedTriviaIds: string[]            // ids de preguntas ya presentadas o respondidas
-      pendingTriviaId: string|null       // pregunta pendiente de responder (no se puede saltar)
+       usedTriviaIds: string[],           // ids de preguntas ya presentadas o respondidas
+       pendingTriviaId: string|null,      // pregunta pendiente de responder (no se puede saltar)
+       rechargeCooldownUntil: number      // ms epoch hasta los que no se puede usar pregunta de recarga (0 = disponible)
      }
    ========================================================================== */
 
@@ -29,7 +30,8 @@ export const DEFAULT_STATE = Object.freeze({
   solvedWords: Object.freeze({}),
   oracleCharges: INITIAL_ORACLE_CHARGES,
   usedTriviaIds: Object.freeze([]),
-  pendingTriviaId: null
+  pendingTriviaId: null,
+  rechargeCooldownUntil: 0
 });
 
 /* Reserva en memoria por si localStorage está bloqueado o no existe. */
@@ -42,7 +44,8 @@ function createDefaultState() {
     solvedWords: {},
     oracleCharges: INITIAL_ORACLE_CHARGES,
     usedTriviaIds: [],
-    pendingTriviaId: null
+    pendingTriviaId: null,
+    rechargeCooldownUntil: 0
   };
 }
 
@@ -107,7 +110,7 @@ function removeRaw() {
 /**
  * Normaliza y valida un estado: descarta campos desconocidos y corrige tipos.
  * @param {*} raw
- * @returns {{unlocked:boolean, solvedWords:Object<string,string>, oracleCharges:number, usedTriviaIds:string[], pendingTriviaId:string|null}}
+ * @returns {{unlocked:boolean, solvedWords:Object<string,string>, oracleCharges:number, usedTriviaIds:string[], pendingTriviaId:string|null, rechargeCooldownUntil:number}}
  */
 function sanitizeState(raw) {
   const state = createDefaultState();
@@ -144,6 +147,11 @@ function sanitizeState(raw) {
     state.pendingTriviaId = raw.pendingTriviaId;
   }
 
+  const cooldownUntil = Number(raw.rechargeCooldownUntil);
+  if (Number.isFinite(cooldownUntil) && cooldownUntil > 0) {
+    state.rechargeCooldownUntil = Math.floor(cooldownUntil);
+  }
+
   return state;
 }
 
@@ -167,7 +175,7 @@ export function saveState(state) {
  * Carga el progreso guardado. Si no existe o está corrupto, devuelve un
  * estado inicial. Siempre devuelve un objeto nuevo que se puede mutar.
  *
- * @returns {{unlocked:boolean, solvedWords:Object<string,string>, oracleCharges:number, usedTriviaIds:string[], pendingTriviaId:string|null}}
+ * @returns {{unlocked:boolean, solvedWords:Object<string,string>, oracleCharges:number, usedTriviaIds:string[], pendingTriviaId:string|null, rechargeCooldownUntil:number}}
  */
 export function loadState() {
   const raw = readRaw();
@@ -183,7 +191,7 @@ export function loadState() {
 /**
  * Borra la partida guardada y devuelve el estado inicial.
  *
- * @returns {{unlocked:boolean, solvedWords:Object<string,string>, oracleCharges:number, usedTriviaIds:string[], pendingTriviaId:string|null}}
+ * @returns {{unlocked:boolean, solvedWords:Object<string,string>, oracleCharges:number, usedTriviaIds:string[], pendingTriviaId:string|null, rechargeCooldownUntil:number}}
  */
 export function resetState() {
   removeRaw();
